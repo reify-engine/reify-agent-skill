@@ -1,9 +1,9 @@
 ---
 name: reify
-description: Build, simulate, debug, and verify deterministic 3D C++23 games with the Reify v0.1.0 engine (`reify` CLI, ABI v3, procedural kernels, headless diagnostics, and `verify.py` release gates) without an editor or external asset files.
+description: Build, simulate, debug, and verify deterministic 3D C++23 games with the Reify v0.2.0 engine (`reify` CLI, ABI v3, `cut_desc_v1.h`, 16 modules including `ae::jit`, procedural kernels, headless diagnostics, formal verification, and `verify.py` release gates) without an editor or external asset files.
 ---
 
-# Reify v0.1.0 — AI Agent Game Development Skill (Claude Code)
+# Reify v0.2.0 — AI Agent Game Development Skill (Claude Code)
 
 Use this skill whenever the user asks to create, edit, debug, or verify a 3D game, physics simulation, procedural scene, or deterministic interactive prototype with **Reify** (`https://github.com/reify-engine/reify`, `Apache-2.0 OR MIT`).
 
@@ -23,7 +23,7 @@ fi
 reify --version
 ```
 
-Fetch the complete 799-line reference manual directly with `curl` (do **not** summarize through a web-fetch wrapper; exact flags and byte offsets matter):
+Fetch the complete 841-line reference manual directly with `curl` (do **not** summarize through a web-fetch wrapper; exact flags and byte offsets matter):
 
 ```sh
 curl -fsSL https://reify-engine.dev/llms-full.txt -o /tmp/reify-manual.txt
@@ -31,12 +31,12 @@ curl -fsSL https://reify-engine.dev/llms-full.txt -o /tmp/reify-manual.txt
 
 Quick line-range slices in `/tmp/reify-manual.txt`:
 - `sed -n '8,16p' /tmp/reify-manual.txt` — The 8 invariants
-- `sed -n '18,67p' /tmp/reify-manual.txt` — Install, build, 60-second loop
-- `sed -n '69,255p' /tmp/reify-manual.txt` — Every CLI command, reason code, and gate failure
-- `sed -n '257,306p' /tmp/reify-manual.txt` — CMake modules (`core`..`vfx`) and macros
-- `sed -n '308,448p' /tmp/reify-manual.txt` — ABI v3 (208 B, 21 fn ptrs, struct offsets, `LSS2`, `reify.scene_manifest/1`)
-- `sed -n '450,669p' /tmp/reify-manual.txt` — Complete drop-in 3D game (`src/game_v3.cpp`)
-- `sed -n '674,737p' /tmp/reify-manual.txt` — Five zero-asset kernels (`ae::geo::op`, `ae::surf`, `ae::motion`, `ae::acoustics`, `ae::vfx`)
+- `sed -n '18,72p' /tmp/reify-manual.txt` — Install, build, 60-second loop
+- `sed -n '74,296p' /tmp/reify-manual.txt` — Every CLI command (26 subcommands), reason code, and gate failure
+- `sed -n '298,348p' /tmp/reify-manual.txt` — CMake 16 modules (`core`..`vfx`, `jit`) and macros
+- `sed -n '350,490p' /tmp/reify-manual.txt` — ABI v3 (208 B, 21 fn ptrs, `cut_desc_v1.h`, struct offsets, `LSS2`, `reify.scene_manifest/1`)
+- `sed -n '492,711p' /tmp/reify-manual.txt` — Complete drop-in 3D game (`src/game_v3.cpp`)
+- `sed -n '716,779p' /tmp/reify-manual.txt` — Five zero-asset kernels (`ae::geo::op`, `ae::surf`, `ae::motion` + `ae::anim::kinematics`/`viscera`, `ae::acoustics`, `ae::vfx`)
 
 ## 2. The Core Build-Run-Verify Loop
 
@@ -81,9 +81,14 @@ Violating any of these causes ABI refusal, replay divergence, or gate rejection:
    - Softlocks & reachability proof: `reify explore --game "$GAME" --action-list 1,2 --max-depth 96 --target-outcome 1 --ignore-bytes 0:8`
    - Regression localization: `reify diff --before "$OLD" --after "$GAME" --tape ./run.aei3`
    - Live patch A/B fork: `reify fork-patch --snapshot ./save.lss2 --before "$GAME" --patch-cpp ./patched.cpp --no-gpu`
-8. **Zero-Asset Procedural Kernels & Platform Honesty**:
-   - Build meshes (`ae::geo::op`), 256-byte PBR materials (`ae::surf`), clip-free locomotion (`ae::motion`), modal contact audio (`ae::acoustics`), and particles (`ae::vfx`) from C++ parameters without external files. Declare needed modules in `CMakeLists.txt` (`find_package(Reify 0.1 CONFIG REQUIRED COMPONENTS ...)`).
-   - **Platform awareness**: `build`, `run`, `verify.py`, `diff`, `why-silent`, `why-ignored`, `explore`, `fuzz`, `selfplay`, `gate`, CPU `scan`, and `fork-patch --no-gpu` run on both **macOS ARM64** and **Linux x86_64**.
+   - Latest feasible decision deadline (`L_safe` / `L_limit`, probes `ae_cut_v1_entry` from `ae/cut_desc_v1.h`): `reify deadline --game "$GAME" --tape-a ./run.aei3 --branch-tick 12 --alt-action 2`
+   - Save-pair future-distinction hyperproperties (`keep` & `separate` + greedy set-cover): `reify obligations --game "$GAME" --old-game "$OLD" --history-a ./hist_a.aei3 --history-b ./hist_b.aei3 --policy-tape ./probe.aei3`
+   - Parallel Reify-IR native JIT multiverse (`ae::jit` Reify-Wavefront + Reify-Slack, 0-bit ARM64/x86_64 parity): `reify multiverse --synthetic-bench --variants 4 --universes 64 --ticks 16`
+   - Cross-ISA 0-bit ULP affine continuous formal prover: `reify prove --model jump_landing_safe` (or `--spec <file.json>`)
+   - Sub-millisecond columnar spacetime causal queries & O(1) sensitivity ranking (`.aelg`): `reify query-causal --demo-multiverse --universes 64 --ticks 32`
+8. **Zero-Asset Procedural Kernels, `ae::jit` / `ae::anim::viscera` & Platform Honesty**:
+   - Build meshes (`ae::geo::op`), 256-byte PBR materials (`ae::surf`), clip-free locomotion & secondary dynamics (`ae::motion`, `ae::anim::kinematics`, `ae::anim::viscera`), modal contact audio (`ae::acoustics`), particles (`ae::vfx`), and verified Reify-IR native JIT batches (`ae::jit`, module `jit`) from C++ parameters without external files. Declare needed modules in `CMakeLists.txt` (`find_package(Reify 0.2 CONFIG REQUIRED COMPONENTS ...)`).
+   - **Platform awareness**: `build`, `run`, `verify.py`, `diff`, `why-silent`, `why-ignored`, `explore`, `fuzz`, `selfplay`, `gate`, `deadline`, `obligations`, `multiverse`, `prove`, `query-causal`, CPU `scan`, and `fork-patch --no-gpu` run on both **macOS ARM64** and **Linux x86_64**.
    - **3D Window Play**: On **Linux x86_64 (Vulkan)**, run `reify play --game "$GAME" --assets ./my_game/scene_manifest.json`. On **macOS ARM64**, `reify play` runs `UI_ONLY`; to open a native Metal 3D window, copy `$(reify modules | python3 -c "import sys,json; print(json.load(sys.stdin)['sdk_prefix'])")/share/reify/examples/macos_metal_minimal` (or `$HOME/.reify/share/reify/examples/macos_metal_minimal`) and point it at your plugin + `scene_manifest.json`.
    - Never claim `"visual_quality"` is measured — Reify proves geometric, causal, audio, and deterministic validity, never aesthetics.
 

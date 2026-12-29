@@ -4,10 +4,10 @@
 > This repository hosts optional AI coding agent skills, prompts, and a mirror of the external [`reify-mcp`](mcp/README.md) stdio adapter. All engine source code, SDK releases, issues, and the canonical `adapters/mcp/` adapter live in **[`reify-engine/reify`](https://github.com/reify-engine/reify)** — please direct your stars and issues there!
 
 <p align="center">
-  <img src="media/reify_hero_loop_7s.webp" alt="Reify — 0-byte external asset physics collapse, 0.14 us 4-way CoW parallel universe fork, and 32-bit Entity ID causal X-ray" width="960">
+  <img src="media/reify_hero_loop_7s.webp" alt="Reify v0.2.0 — 0-byte external asset physics collapse, 0.14 us 4-way CoW parallel universe fork, and 32-bit Entity ID causal X-ray" width="960">
 </p>
 
-<h1 align="center">Reify Agent Skill Pack & MCP Adapter</h1>
+<h1 align="center">Reify Agent Skill Pack &amp; MCP Adapter (v0.2.0)</h1>
 
 <p align="center">
   Drop-in skills, rules, optional external MCP stdio adapter (<code>mcp/reify_mcp_server.py</code>), and zero-asset 3D game challenges for building deterministic C++23 games with <a href="https://github.com/reify-engine/reify"><strong>Reify</strong></a> (<code>Apache-2.0 OR MIT</code>).
@@ -68,7 +68,7 @@ Copy and paste any prompt below into your coding agent. Every challenge uses **0
 
 ### Challenge 1 — Resonance Domino & Pendulum Arena (Deterministic Chain-Reaction Physics)
 ```text
-Install Reify v0.1.0 if missing (`brew install reify-engine/tap/reify` or `curl -fsSL https://reify-engine.dev/install.sh | sh`) and download `https://reify-engine.dev/llms-full.txt` to `/tmp/reify-manual.txt` so you follow ABI v3 and CLI flags exactly.
+Install Reify v0.2.0 if missing (`brew install reify-engine/tap/reify` or `curl -fsSL https://reify-engine.dev/install.sh | sh`) and download `https://reify-engine.dev/llms-full.txt` to `/tmp/reify-manual.txt` so you follow ABI v3 and CLI flags exactly.
 
 Create a new project `./domino_arena` with `reify new-game --name domino_arena --out ./domino_arena --modules 'core;sim;ui;audio'` and build a zero-external-asset 3D **Resonance Domino & Pendulum Arena** in `src/game_v3.cpp` + `scene_manifest.json`:
 - A spiral of 24 procedural monolith dominoes around a central swinging pendulum on a lit arena floor (all procedural meshes/materials in `reify.scene_manifest/1`, 0 external files).
@@ -81,7 +81,7 @@ Create a new project `./domino_arena` with `reify new-game --name domino_arena -
 
 ### Challenge 2 — Airlock Puzzle Dungeon with Formal Zero-Softlock Proof (`reify explore`)
 ```text
-Install Reify v0.1.0 if missing (`brew install reify-engine/tap/reify` or `curl -fsSL https://reify-engine.dev/install.sh | sh`) and fetch `https://reify-engine.dev/llms-full.txt` to `/tmp/reify-manual.txt`.
+Install Reify v0.2.0 if missing (`brew install reify-engine/tap/reify` or `curl -fsSL https://reify-engine.dev/install.sh | sh`) and fetch `https://reify-engine.dev/llms-full.txt` to `/tmp/reify-manual.txt`.
 
 Scaffold `./airlock_puzzle` (`reify new-game --name airlock_puzzle --out ./airlock_puzzle --modules 'core;sim;ui;audio'`) and build a zero-asset 3D **Airlock Puzzle Dungeon** in `src/game_v3.cpp` + `scene_manifest.json`:
 - A 7x7 industrial 3D grid chamber with 2 coupled pressure switches, 2 sliding blast doors, a reset plate, and an extraction beacon.
@@ -95,7 +95,7 @@ Scaffold `./airlock_puzzle` (`reify new-game --name airlock_puzzle --out ./airlo
 
 ### Challenge 3 — 10,000-Particle Procedural Bullet-Hell Survival (`ae::vfx`)
 ```text
-Install Reify v0.1.0 if missing (`brew install reify-engine/tap/reify` or `curl -fsSL https://reify-engine.dev/install.sh | sh`) and fetch `https://reify-engine.dev/llms-full.txt` to `/tmp/reify-manual.txt`.
+Install Reify v0.2.0 if missing (`brew install reify-engine/tap/reify` or `curl -fsSL https://reify-engine.dev/install.sh | sh`) and fetch `https://reify-engine.dev/llms-full.txt` to `/tmp/reify-manual.txt`.
 
 Scaffold `./bullet_vfx` (`reify new-game --name bullet_vfx --out ./bullet_vfx --modules 'core;sim;ui;audio;vfx'`) and build a zero-asset 3D **10,000-Particle Procedural Bullet-Hell Survival** game in `src/game_v3.cpp` + `scene_manifest.json`:
 - A sculpted neon-obsidian 3D arena with a central rotating emitter obelisk and deterministic spiral/ring projectile curtains driven by `ae::core::PCG64` and `ae::core::det_sincos` (zero `libm`).

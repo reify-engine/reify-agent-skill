@@ -1,4 +1,4 @@
-# Reify v0.1.0 智能体技能包与单提示词 3D 挑战
+# Reify v0.2.0 智能体技能包与单提示词 3D 挑战
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 

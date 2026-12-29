@@ -1,12 +1,12 @@
-# CLAUDE.md — Reify v0.1.0 Game Project Instructions
+# CLAUDE.md — Reify v0.2.0 Game Project Instructions
 
-This project uses **Reify v0.1.0** (`https://github.com/reify-engine/reify`, `Apache-2.0 OR MIT`), a deterministic C++23 game engine with no GUI editor, built for AI coding agents.
+This project uses **Reify v0.2.0** (`https://github.com/reify-engine/reify`, `Apache-2.0 OR MIT`), a deterministic C++23 game engine with no GUI editor, built for AI coding agents.
 
 ## First-Run Setup
 1. Verify `reify` exists (`command -v reify`). If missing, install via:
    - `brew install reify-engine/tap/reify` (macOS / Homebrew), or
    - `curl -fsSL https://reify-engine.dev/install.sh | sh` (macOS ARM64 / Linux x86_64).
-2. Download the complete 799-line reference manual once before writing game code:
+2. Download the complete 841-line reference manual once before writing game code:
    ```sh
    curl -fsSL https://reify-engine.dev/llms-full.txt -o /tmp/reify-manual.txt
    ```
@@ -38,18 +38,24 @@ This project uses **Reify v0.1.0** (`https://github.com/reify-engine/reify`, `Ap
    - `reify explore --action-list 1,2 --target-outcome 1 --ignore-bytes 0:8` (BFS reachability & softlock proof)
    - `reify diff --before <old> --after <new> --tape ./run.aei3`
    - `reify fork-patch --snapshot <save.lss2> --before <old> --patch-cpp <new.cpp> --no-gpu`
+   - `reify deadline --game "$GAME" --tape-a ./run.aei3 --branch-tick 12 --alt-action 2` (latest feasible decision deadline `L_safe`/`L_limit`, probes `ae/cut_desc_v1.h`)
+   - `reify obligations --game "$GAME" --old-game <old> --history-a a.aei3 --history-b b.aei3 --policy-tape p.aei3` (save-pair future-distinction hyperproperties & greedy set-cover)
+   - `reify multiverse --synthetic-bench --variants 4 --universes 64 --ticks 16` (`ae::jit` Reify-Wavefront native JIT + Reify-Slack)
+   - `reify prove --model jump_landing_safe` (cross-ISA 0-bit ULP affine continuous formal verifier)
+   - `reify query-causal --demo-multiverse --universes 64 --ticks 32` (columnar `.aelg` spacetime causal queries & O(1) sensitivity ranking)
 8. **Platform & visual-quality boundaries**:
-   - All simulation, audio, fuzz, explore, diff, CPU scan, and gate commands run identically on macOS ARM64 and Linux x86_64.
+   - All simulation, audio, fuzz, explore, diff, CPU scan, gate, `deadline`, `obligations`, `multiverse`, `prove`, and `query-causal` commands run identically on macOS ARM64 and Linux x86_64.
    - Real-time 3D viewing: `reify play --game "$GAME" --assets ./scene_manifest.json` on Linux Vulkan; on macOS ARM64, use the native Metal example host (`share/reify/examples/macos_metal_minimal` in the SDK prefix).
    - `visual_quality` is always `"not_measured"`. Report exact metrics (`state_chain_sha256`, `anomalies[]`, `findings[]`, gate results).
 
-## Zero-Asset Procedural Kernels
-Declare required modules in `CMakeLists.txt` (`find_package(Reify 0.1 CONFIG REQUIRED COMPONENTS ...)`):
+## Zero-Asset Procedural Kernels & v0.2.0 Modules
+Declare required modules in `CMakeLists.txt` (`find_package(Reify 0.2 CONFIG REQUIRED COMPONENTS ...)`):
 - `ae::geo::op` (`geo`): SDF -> watertight 3-LOD meshes
 - `ae::surf` (`geo`): 256-byte procedural PBR materials -> PNG / Fast BC7 KTX2
-- `ae::motion` (`anim`): clip-free biped/quadruped/mech locomotion + contact IK
+- `ae::motion` + `ae::anim::kinematics` + `ae::anim::viscera` (`anim`): clip-free locomotion, contact IK, kinematics, and secondary soft-body/viscera dynamics
 - `ae::acoustics` (`audio`): modal contact sound synthesis (no WAV samples needed)
 - `ae::vfx` (`vfx`): deterministic particles, ribbons, and decals
+- `ae::jit` (`jit`): Reify-IR verifier, Reify-Wavefront native JIT (ARM64/x86_64), and Reify-Slack margin monitor
 
 ## Definition of Done
 Before reporting completion:
