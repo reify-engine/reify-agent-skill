@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reify-mcp"
+version = "0.2.0"
+description = "Optional external zero-dependency MCP (Model Context Protocol) stdio adapter for the Reify deterministic C++23 game engine CLI."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0 OR MIT" }
+authors = [
+  { name = "Reify Contributors", email = "noreply@reify-engine.dev" },
+]
+keywords = ["mcp", "model-context-protocol", "reify", "game-engine", "deterministic", "cpp23"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://reify-engine.dev"
+Repository = "https://github.com/reify-engine/reify"
+Documentation = "https://reify-engine.dev/llms.txt"
+Issues = "https://github.com/reify-engine/reify/issues"
+
+[project.scripts]
+reify-mcp = "reify_mcp_server:main"
+
+[tool.setuptools]
+py-modules = ["reify_mcp_server"]

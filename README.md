@@ -1,11 +1,16 @@
+> [!IMPORTANT]
+> **Looking for the Reify Engine? Star & follow the main repository: [`https://github.com/reify-engine/reify`](https://github.com/reify-engine/reify)**
+>
+> This repository hosts optional AI coding agent skills, prompts, and a mirror of the external [`reify-mcp`](mcp/README.md) stdio adapter. All engine source code, SDK releases, issues, and the canonical `adapters/mcp/` adapter live in **[`reify-engine/reify`](https://github.com/reify-engine/reify)** — please direct your stars and issues there!
+
 <p align="center">
-  <img src="media/reify_hero_loop_7s.webp" alt="Reify v0.1.0 — 0-byte external asset physics collapse, 0.14 us 4-way CoW parallel universe fork, and 32-bit Entity ID causal X-ray" width="960">
+  <img src="media/reify_hero_loop_7s.webp" alt="Reify — 0-byte external asset physics collapse, 0.14 us 4-way CoW parallel universe fork, and 32-bit Entity ID causal X-ray" width="960">
 </p>
 
-<h1 align="center">Reify Agent Skill Pack (v0.1.0)</h1>
+<h1 align="center">Reify Agent Skill Pack & MCP Adapter</h1>
 
 <p align="center">
-  Drop-in skills, rules, and zero-asset 3D game challenges for building deterministic C++23 games with <a href="https://github.com/reify-engine/reify"><strong>Reify</strong></a> (<code>Apache-2.0 OR MIT</code>).
+  Drop-in skills, rules, optional external MCP stdio adapter (<code>mcp/reify_mcp_server.py</code>), and zero-asset 3D game challenges for building deterministic C++23 games with <a href="https://github.com/reify-engine/reify"><strong>Reify</strong></a> (<code>Apache-2.0 OR MIT</code>).
 </p>
 
 <p align="center">
@@ -35,6 +40,23 @@ curl -fsSL https://reify-engine.dev/install.sh | sh
 | **Claude Code (Project Root)** | [`claude-code/CLAUDE.md`](claude-code/CLAUDE.md) | `curl -fsSL https://raw.githubusercontent.com/reify-engine/reify-agent-skill/main/claude-code/CLAUDE.md -o ./CLAUDE.md` |
 | **Cursor IDE** | [`cursor/.cursor/rules/reify.mdc`](cursor/.cursor/rules/reify.mdc) | `mkdir -p .cursor/rules && curl -fsSL https://raw.githubusercontent.com/reify-engine/reify-agent-skill/main/cursor/.cursor/rules/reify.mdc -o .cursor/rules/reify.mdc` |
 | **Codex CLI / OpenCode / Windsurf / Antigravity** | [`codex-opencode/AGENTS.md`](codex-opencode/AGENTS.md) | `curl -fsSL https://raw.githubusercontent.com/reify-engine/reify-agent-skill/main/codex-opencode/AGENTS.md -o ./AGENTS.md` |
+
+## 2b. Optional External MCP Stdio Server (`reify-mcp`)
+
+Need Model Context Protocol (MCP) tool calling from Claude Desktop, Claude Code, Cursor, or Codex? Run the zero-dependency Python 3.10+ stdio adapter in [`mcp/reify_mcp_server.py`](mcp/reify_mcp_server.py) (canonical source in [`reify-engine/reify/adapters/mcp/`](https://github.com/reify-engine/reify/tree/main/adapters/mcp)):
+
+```json
+{
+  "mcpServers": {
+    "reify": {
+      "command": "python3",
+      "args": ["/path/to/reify/adapters/mcp/reify_mcp_server.py"]
+    }
+  }
+}
+```
+
+Exposes `reify_status`, `reify_gate`, `reify_sweep`, `reify_explore` (`explore` + `multiverse`), and `reify_diagnose` (`why-invisible`, `why-silent`, `why-ignored`, `diff`, `prove`, `deadline`, `obligations`, `query-causal`, `scan`) over subprocess invocations of the native `reify` CLI. See [`mcp/README.md`](mcp/README.md) for full details.
 
 Full 22.4-second `1080p60` + `48 kHz` Hertzian physics audio showcase videos (`< 10 MiB` and `< 20 MiB` editions) are attached on the [v0.1.0 Release page](https://github.com/reify-engine/reify-agent-skill/releases/tag/v0.1.0).
 
