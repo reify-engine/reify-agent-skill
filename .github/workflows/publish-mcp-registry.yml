@@ -18,7 +18,9 @@ jobs:
       MCP_PUBLISHER_SHA256: e0ba114f5b674f9284de511a88103fbd9a3ec0020c036638ac755adca86e9808
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - name: Download and verify pinned mcp-publisher CLI
         run: |

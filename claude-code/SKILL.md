@@ -1,6 +1,6 @@
 ---
 name: reify
-description: Build, simulate, debug, and verify deterministic 3D C++23 games with the Reify v0.3.0 engine (`reify` CLI with 29 subcommands & 29 MCP tools, frozen ABI v3, `cut_desc_v1.h`, `rig_pose_v1.h`, 18 modules, procedural kernels, native macOS Metal + Linux Vulkan diagnostics, and `verify.py` release gates) without an editor or external asset files.
+description: "Build, simulate, debug, and verify deterministic 3D C++23 games with Reify v0.3.0 CLI, 29 MCP tools, frozen ABI v3, 18 CMake modules, and native Metal or Vulkan causal diagnostics."
 ---
 
 # Reify v0.3.0 — AI Agent Game Development Skill (Claude Code)
@@ -16,7 +16,8 @@ if ! command -v reify >/dev/null 2>&1; then
   if command -v brew >/dev/null 2>&1; then
     brew install reify-engine/tap/reify
   else
-    curl -fsSL https://reify-engine.dev/install.sh | sh
+    curl -fsSL https://reify-engine.dev/install.sh -o /tmp/reify-install.sh
+    sh /tmp/reify-install.sh --version v0.3.0
     export PATH="$HOME/.local/bin:$PATH"
   fi
 fi
