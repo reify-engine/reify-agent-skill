@@ -1,0 +1,40 @@
+name: Publish to Official MCP Registry
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.59
+      MCP_PUBLISHER_ARCHIVE: mcp-publisher_linux_amd64.tar.gz
+      MCP_PUBLISHER_SHA256: e0ba114f5b674f9284de511a88103fbd9a3ec0020c036638ac755adca86e9808
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download and verify pinned mcp-publisher CLI
+        run: |
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl -fsSL -o "${MCP_PUBLISHER_ARCHIVE}" "${base_url}/${MCP_PUBLISHER_ARCHIVE}"
+          echo "${MCP_PUBLISHER_SHA256}  ${MCP_PUBLISHER_ARCHIVE}" | sha256sum -c -
+          tar -xzf "${MCP_PUBLISHER_ARCHIVE}" mcp-publisher
+          chmod +x ./mcp-publisher
+          ./mcp-publisher --version
+
+      - name: Authenticate via GitHub Actions OIDC
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server.json to Official MCP Registry
+        run: ./mcp-publisher publish --skip-existing
+
+      - name: Verify live listing on Official MCP Registry
+        run: |
+          curl -fsSL "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.reify-engine/reify"

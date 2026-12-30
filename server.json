@@ -1,0 +1,51 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.reify-engine/reify",
+  "title": "Reify Engine MCP (29 Deterministic C++23 CLI Tools)",
+  "description": "29-tool stdio MCP adapter for Reify v0.3.0: deterministic C++23 game engine CLI & causal probes.",
+  "websiteUrl": "https://reify-engine.dev/docs/",
+  "repository": {
+    "url": "https://github.com/reify-engine/reify",
+    "source": "github",
+    "subfolder": "adapters/mcp"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/reify-engine/reify-agent-skill/releases/download/v0.3.0/reify-mcp-0.3.0.mcpb",
+      "version": "0.3.0",
+      "fileSha256": "7d9fe154d6bbd23cfae9862894bd7f3bcc2e233f9e6f6bb4ce4e98842b182a1f",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "REIFY_BIN",
+          "description": "Optional path to the native reify v0.3.0 CLI binary if not on PATH (install via brew install reify-engine/tap/reify).",
+          "isRequired": false,
+          "format": "filepath",
+          "isSecret": false
+        },
+        {
+          "name": "REIFY_FONT_PATH",
+          "description": "Optional UTF-8 .ttf font path for non-ASCII HUD glyphs during reify play / reify inspect.",
+          "isRequired": false,
+          "format": "filepath",
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "engine_version": "0.3.0",
+      "abi_v3_layout_hash": "0x2aef63a7477ad85e",
+      "tool_count": 29,
+      "cmake_module_count": 18,
+      "license": "Apache-2.0 OR MIT",
+      "llms_txt": "https://reify-engine.dev/llms.txt",
+      "playground_url": "https://reify-engine.dev/play/"
+    }
+  }
+}

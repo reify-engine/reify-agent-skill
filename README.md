@@ -66,6 +66,9 @@ Exposes all **29 `reify` v0.3.0 CLI commands 1:1** (`new-game`, `build`, `run`, 
 
 Canonical source also lives in [`reify-engine/reify/adapters/mcp/`](https://github.com/reify-engine/reify/tree/main/adapters/mcp). Full tool matrix in [`mcp/README.md`](mcp/README.md).
 
+- **Official MCP Registry (`mcpb` package):** `io.github.reify-engine/reify` ([`server.json`](server.json)) · Direct MCPB bundle: [`reify-mcp-0.3.0.mcpb`](https://github.com/reify-engine/reify-agent-skill/releases/download/v0.3.0/reify-mcp-0.3.0.mcpb)
+- **Smithery Configuration:** [`smithery.yaml`](smithery.yaml)
+
 ## 3. One-Prompt Zero-Asset 3D Game Challenge
 
 Paste directly into **Claude Code, Codex, Cursor, or Antigravity**:

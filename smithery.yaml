@@ -1,0 +1,25 @@
+# Smithery configuration for Reify Engine MCP (29 Deterministic C++23 CLI Tools)
+# Spec: https://smithery.ai/docs/config
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      reifyBin:
+        type: string
+        description: "Optional absolute path to the native reify v0.3.0 CLI binary if not already on PATH (install via `brew install reify-engine/tap/reify`)."
+      reifyFontPath:
+        type: string
+        description: "Optional path to a UTF-8 .ttf font file for non-ASCII HUD glyphs during reify play or reify inspect."
+  commandFunction: |-
+    (config) => {
+      const env = {};
+      if (config.reifyBin) env.REIFY_BIN = config.reifyBin;
+      if (config.reifyFontPath) env.REIFY_FONT_PATH = config.reifyFontPath;
+      return {
+        command: "python3",
+        args: ["mcp/reify_mcp_server.py"],
+        env,
+      };
+    }
+  exampleConfig: {}
