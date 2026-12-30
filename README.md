@@ -13,8 +13,9 @@
 
 <p align="center">
   <strong>Turn Claude Code, Codex, Cursor, or Antigravity into a deterministic C++23 3D game builder — 0% human GUI, 0 extra API keys.</strong><br>
-  <a href="https://reify-engine.dev/play/"><strong>▶ Play 4-Universe Precision Cleave Challenge (0 install)</strong></a> ·
+  <a href="https://reify-engine.dev/play/"><strong>▶ Play 149 KB (47 KB gzipped) Browser Challenge (0 install)</strong></a> ·
   <a href="https://reify-engine.dev/play/?challenge=1&seed=0x21f1c19d970458ca&s1=cq3t8z&s2=5hqdya4y&s3=1gnwhmqe7&h=706ec1091abd576b"><strong>▶ Watch Verified S-Rank Replay (<code>0x706ec1091abd576b</code>)</strong></a> ·
+  <a href="https://reify-engine.dev/#showcase"><strong>Built with Reify: SUBSTRATA</strong></a> ·
   <a href="https://github.com/reify-engine/reify"><strong>★ Star Main Engine Repo</strong></a> ·
   <a href="https://reify-engine.dev/llms.txt"><code>llms.txt</code></a> ·
   <a href="https://reify-engine.dev/docs/">Docs &amp; CLI</a>
@@ -85,12 +86,15 @@ Create `./domino_arena` via `reify new-game --name domino_arena --out ./domino_a
 
 ---
 
-## Live Browser Demo &amp; Main Engine
+## Live Browser Demo, Ecosystem &amp; Main Engine
 
-- **Live Browser Challenge (0 install):** https://reify-engine.dev/play/
+- **Live 149 KB (47 KB gzipped) Browser Challenge (0 install):** https://reify-engine.dev/play/
 - **Verified S-Rank 4-Universe Replay (`0x706ec1091abd576b`):** https://reify-engine.dev/play/?challenge=1&seed=0x21f1c19d970458ca&s1=cq3t8z&s2=5hqdya4y&s3=1gnwhmqe7&h=706ec1091abd576b
 - **Main Repository (`Apache-2.0 OR MIT` — please star here!):** https://github.com/reify-engine/reify
-- **Selective-Link Production Proof:** Our separate Early Pre-Alpha 3D title in the making selectively links Reify's modular C++23 SDK (`core`, `session`, `audio`, `audio_device`, `platform` — driving `.aei3` 0-bit cross-ISA replay and spatial audio) paired with its own custom Apple Metal hardware path tracer — keeping game code/art strictly outside the `Apache-2.0 OR MIT` engine repository.
+- **1-Click GitHub Codespaces 3D Template:** https://github.com/reify-engine/reify-starter-3d
+- **GitHub Action (`reify-engine/setup-reify@v1`):** https://github.com/reify-engine/setup-reify
+- **Official OCI Container (`reify` CLI + SDK + 29-tool `reify-mcp`):** `ghcr.io/reify-engine/reify-sdk:0.3.0` (`docker run --rm ghcr.io/reify-engine/reify-sdk:0.3.0 reify continuum --cleave-check --field-chain`)
+- **Built with Reify (`SUBSTRATA` Showcase):** https://reify-engine.dev/#showcase — selectively links 5 Reify SDK `v0.3.0` modules (`core`, `session`, `audio`, `audio_device`, `platform`) for deterministic `.aei3` cross-ISA replay and `ae::audio`, paired with `SUBSTRATA`'s own custom Apple Metal hardware path tracer — keeping game code/art strictly outside the `Apache-2.0 OR MIT` engine repository.
 
 ## License
 
