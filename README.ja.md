@@ -1,4 +1,4 @@
-# Reify v0.2.0 エージェントスキル & ワンプロンプト 3D チャレンジ
+# Reify v0.3.0 エージェントスキル & ワンプロンプト 3D チャレンジ
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
@@ -14,11 +14,11 @@
 
 `reify new-game --name domino_arena --out ./domino_arena --modules 'core;sim;ui;audio'` を実行し、外部アセット 0 バイトの 3D **物理共振ドミノ＆振り子アリーナ** を `src/game_v3.cpp` と `scene_manifest.json` で実装してください：
 - 照明付きアリーナ床の中央に振り子、周囲に螺旋配置された 24 本のプロシージャル石柱ドミノ（すべて `reify.scene_manifest/1` の procedural メッシュ・マテリアル）。
-- Zone A 決定論 60Hz シミュレーション（単一 `alignas(64)` POD `State`、`libm` 呼び出し 0 件、整数または `ae::core::det_*` のみ使用）。
+- Zone A 決定論 60Hz シミュレーション（単一 `alignas(64)` 純粋 POD `State`、`static` コンテナおよび `libm` 呼び出し 0 件、整数または `ae::core::det_*` のみ使用）。
 - アクション（1=左スイング、2=右スイング、3=共振衝撃波）で連鎖倒壊を起こし、24 本すべて倒すと `outcome = 1`（"cascade_cleared"）。
-- 衝突ごとの空間オーディオキュー（`extract_step_events`）と WCAG 準拠 HUD（描画 `0xAABBGGRR`、HUD スロット `0xRRGGBBAA`）。
-- `reify build`、`reify run --mode bot --seed 42 --ticks 360 --record ./run.aei3`、`reify run --mode replay` のビット完全一致、`reify scan --no-gpu` 異常 0 件、`reify why-silent`、`python3 ./domino_arena/verify.py`（exit 0）まで完了してください。
-- 最終 `state_chain_sha256`、クリアティック数、現在の OS での 3D 起動手順（Linux Vulkan は `reify play --assets ...`、macOS ARM64 は `macos_metal_minimal` ホスト）を報告してください。
+- 衝突ごとの空間オーディオキュー（`extract_step_events`、0 始まり `pre_step_tick` で `ae_clock_event_sample(&s.clock, s.tick - 1, 0u)` を指定）と WCAG 準拠 HUD（描画 `0xAABBGGRR`、HUD スロット `0xRRGGBBAA`、非 ASCII 表示時は `--font <path.ttf>` を指定）。
+- `reify build`、`reify run --mode bot --seed 42 --ticks 360 --record ./run.aei3`、`reify run --mode replay` のビット完全一致、`reify scan --no-gpu` 異常 0 件、`reify why-silent`、`python3 ./domino_arena/verify.py`（exit 0、SHA-256 `receipt.sha256` 発行）まで完了してください。
+- 最終 `state_chain_sha256`、クリアティック数、macOS Apple Silicon Metal および Linux Vulkan 共通のネイティブ 3D 起動コマンド（`reify play --game "$GAME" --assets ./domino_arena/scene_manifest.json`）を報告してください。
 ```
 
 ### チャレンジ 2 — `reify explore` で詰みゼロを証明するエアロック・パズルダンジョン

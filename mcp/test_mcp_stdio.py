@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""End-to-end MCP stdio JSON-RPC 2.0 test suite for reify_mcp_server.py.
+"""End-to-end MCP stdio JSON-RPC 2.0 test suite for reify_mcp_server.py (v0.3.0).
 
 Zero external dependencies. Tests initialize, notifications/initialized, ping,
-tools/list, missing-binary error reporting, and live tools/call against a real
-`reify` CLI binary (resolved via PATH or REIFY_BIN).
+tools/list (all 29 1:1 CLI subcommand tools), receipt collection (`report.json` +
+`receipt.sha256`), flag forwarding (`--config`, `--seed`, `--font`, `--relative-mouse`),
+missing-binary guidance, and live tools/call against a real `reify` v0.3.0 CLI binary.
 """
 
 from __future__ import annotations
@@ -12,10 +13,13 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
 SERVER_PATH = Path(__file__).resolve().parent / "reify_mcp_server.py"
+sys.path.insert(0, str(SERVER_PATH.parent))
+import reify_mcp_server as srv  # noqa: E402
 
 
 class McpStdioClient:
@@ -75,6 +79,54 @@ def _parse_tool_payload(resp: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     return json.loads(content[0]["text"]), bool(res.get("isError", False))
 
 
+def test_unit_receipt_collector_and_flag_wiring() -> None:
+    # 1. Verify gate receipt collector reads real `report.json` and `receipt.sha256`
+    with tempfile.TemporaryDirectory() as tmp:
+        out_dir = Path(tmp)
+        (out_dir / "report.json").write_text(
+            json.dumps({"promotion_authorized": True, "gates_passed": 6}),
+            encoding="utf-8",
+        )
+        (out_dir / "receipt.sha256").write_text(
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  report.json\n",
+            encoding="utf-8",
+        )
+        receipts = srv._collect_gate_receipts(out_dir)
+        assert receipts["report.json"]["promotion_authorized"] is True
+        assert receipts["receipt.sha256"].endswith("  report.json")
+
+    # 2. Verify v0.3.0 CLI flag forwarding across why-ignored, scan, explore, play, inspect
+    args, err = srv._build_args_from_spec(
+        srv.SPEC_BY_SUBCMD["why-ignored"],
+        {"game": "g.so", "config": "cfg.json", "seed": 7, "key": "Shift"},
+    )
+    assert err is None and args == ["why-ignored", "--game", "g.so", "--seed", "7", "--config", "cfg.json", "--key", "Shift"]
+
+    args, err = srv._build_args_from_spec(
+        srv.SPEC_BY_SUBCMD["scan"],
+        {"game": "g.so", "config": "cfg.json", "seed": 9, "no_gpu": True},
+    )
+    assert err is None and "--config" in args and "cfg.json" in args and "--seed" in args and "--no-gpu" in args
+
+    args, err = srv._build_args_from_spec(
+        srv.SPEC_BY_SUBCMD["explore"],
+        {"game": "g.so", "seed": 42, "action_list": [1, 2, 3, 4]},
+    )
+    assert err is None and "--seed" in args and "42" in args and "--action-list" in args and "1,2,3,4" in args
+
+    args, err = srv._build_args_from_spec(
+        srv.SPEC_BY_SUBCMD["play"],
+        {"game": "g.so", "font": "MyFont.ttf", "relative_mouse": True, "headless_window": True},
+    )
+    assert err is None and "--font" in args and "MyFont.ttf" in args and "--relative-mouse" in args and "--headless-window" in args
+
+    args, err = srv._build_args_from_spec(
+        srv.SPEC_BY_SUBCMD["inspect"],
+        {"game": "g.so", "font": "MyFont.ttf", "pixel": ["10,20", "30,40"]},
+    )
+    assert err is None and "--font" in args and "MyFont.ttf" in args and args.count("--pixel") == 2
+
+
 def test_missing_binary_guidance() -> None:
     client = McpStdioClient(env={"PATH": "", "REIFY_BIN": ""})
     try:
@@ -87,7 +139,8 @@ def test_missing_binary_guidance() -> None:
             },
         )
         assert init["result"]["protocolVersion"] == "2024-11-05"
-        resp = client.request("tools/call", {"name": "reify_status", "arguments": {}})
+        assert init["result"]["serverInfo"]["version"] == "0.3.0"
+        resp = client.request("tools/call", {"name": "reify_abi", "arguments": {}})
         payload, is_error = _parse_tool_payload(resp)
         assert is_error is True
         assert payload["error"] == "reify_binary_not_found"
@@ -106,11 +159,12 @@ def test_live_reify_cli() -> None:
             {
                 "protocolVersion": "2025-03-26",
                 "capabilities": {},
-                "clientInfo": {"name": "reify-e2e-test", "version": "0.2.0"},
+                "clientInfo": {"name": "reify-e2e-test", "version": "0.3.0"},
             },
         )
         assert init["result"]["protocolVersion"] == "2025-03-26"
         assert init["result"]["serverInfo"]["name"] == "reify-mcp"
+        assert init["result"]["serverInfo"]["version"] == "0.3.0"
 
         # 2. notifications/initialized (must emit no response)
         client.notify("notifications/initialized")
@@ -119,65 +173,58 @@ def test_live_reify_cli() -> None:
         ping = client.request("ping")
         assert ping["result"] == {}
 
-        # 4. tools/list
+        # 4. tools/list — verify exact 1:1 parity with `reify --list-commands` (29 commands)
         tools_resp = client.request("tools/list")
         tool_names = [t["name"] for t in tools_resp["result"]["tools"]]
-        expected = [
-            "reify_status",
-            "reify_gate",
-            "reify_sweep",
-            "reify_explore",
-            "reify_diagnose",
-        ]
-        assert tool_names == expected, f"Expected {expected}, got {tool_names}"
+        assert len(tool_names) == 29, f"Expected 29 MCP tools, got {len(tool_names)}: {tool_names}"
 
-        # 5. tools/call -> reify_status
+        # Legacy reify_status alias check + cross-check all 29 live CLI commands
         status_resp = client.request("tools/call", {"name": "reify_status", "arguments": {}})
         status, is_err = _parse_tool_payload(status_resp)
         assert is_err is False, f"reify_status failed: {status}"
         assert status["ok"] is True
+        assert status["version"] == "0.3.0"
         assert status["abi_v3_layout_hash"] == "0x2aef63a7477ad85e"
-        assert status["command_count"] >= 14
+        assert status["command_count"] == 29
+        expected_tools = sorted("reify_" + c["name"].replace("-", "_") for c in status["commands"])
+        assert sorted(tool_names) == expected_tools, f"Mismatch:\n  MCP={sorted(tool_names)}\n  CLI={expected_tools}"
 
-        # 6. tools/call -> reify_diagnose (prove jump_landing_safe)
+        # 5. tools/call -> reify_abi
+        abi_resp = client.request("tools/call", {"name": "reify_abi", "arguments": {}})
+        abi, is_err = _parse_tool_payload(abi_resp)
+        assert is_err is False and abi["ok"] is True
+        assert abi["result"]["v3_structs"]["AeGameV3"]["sizeof"] == 208
+
+        # 6. tools/call -> reify_modules
+        mod_resp = client.request("tools/call", {"name": "reify_modules", "arguments": {}})
+        mod, is_err = _parse_tool_payload(mod_resp)
+        assert is_err is False and mod["ok"] is True
+        assert len(mod["result"]["installed_modules"]) == 18
+
+        # 7. tools/call -> reify_prove
         prove_resp = client.request(
             "tools/call",
-            {
-                "name": "reify_diagnose",
-                "arguments": {
-                    "command": "prove",
-                    "model": "jump_landing_safe",
-                },
-            },
+            {"name": "reify_prove", "arguments": {"model": "jump_landing_safe"}},
         )
         prove, is_err = _parse_tool_payload(prove_resp)
-        assert is_err is False, f"reify_diagnose(prove) failed: {prove}"
-        assert prove["ok"] is True
+        assert is_err is False and prove["ok"] is True
         assert prove["result"]["certified_volume_ratio"] == 1.0
 
-        # 7. tools/call -> reify_diagnose (query-causal --demo-multiverse)
+        # 8. tools/call -> reify_query_causal
         qc_resp = client.request(
             "tools/call",
-            {
-                "name": "reify_diagnose",
-                "arguments": {
-                    "command": "query-causal",
-                    "demo_multiverse": True,
-                },
-            },
+            {"name": "reify_query_causal", "arguments": {"demo_multiverse": True}},
         )
         qc, is_err = _parse_tool_payload(qc_resp)
-        assert is_err is False, f"reify_diagnose(query-causal) failed: {qc}"
-        assert qc["ok"] is True
+        assert is_err is False and qc["ok"] is True
         assert "bifurcation_map" in qc["result"]
 
-        # 8. tools/call -> reify_explore (mode=multiverse --synthetic-bench)
+        # 9. tools/call -> reify_multiverse
         mv_resp = client.request(
             "tools/call",
             {
-                "name": "reify_explore",
+                "name": "reify_multiverse",
                 "arguments": {
-                    "mode": "multiverse",
                     "synthetic_bench": True,
                     "variants": 2,
                     "universes": 4,
@@ -186,23 +233,64 @@ def test_live_reify_cli() -> None:
             },
         )
         mv, is_err = _parse_tool_payload(mv_resp)
-        assert is_err is False, f"reify_explore(multiverse) failed: {mv}"
-        assert mv["ok"] is True
+        assert is_err is False and mv["ok"] is True
         assert mv["result"]["protocol"] == "reify.multiverse/1"
 
-        # 9. tools/call -> reify_gate validation (missing required args returns clean structured error)
+        # 10. tools/call -> reify_continuum (new v0.3.0 command)
+        cont_resp = client.request(
+            "tools/call",
+            {"name": "reify_continuum", "arguments": {"cleave_check": True}},
+        )
+        cont, is_err = _parse_tool_payload(cont_resp)
+        assert is_err is False and cont["ok"] is True
+
+        # 11. tools/call -> reify_chrono_crowd (new v0.3.0 command)
+        cc_resp = client.request(
+            "tools/call",
+            {"name": "reify_chrono_crowd", "arguments": {"verify_reversal": True, "bodies": 16, "ticks": 8}},
+        )
+        cc, is_err = _parse_tool_payload(cc_resp)
+        assert is_err is False and cc["ok"] is True
+
+        # 12. tools/call -> reify_consensus (new v0.3.0 command)
+        cons_resp = client.request(
+            "tools/call",
+            {"name": "reify_consensus", "arguments": {"self_test": True}},
+        )
+        cons, is_err = _parse_tool_payload(cons_resp)
+        assert is_err is False and cons["ok"] is True
+
+        # 13. tools/call -> reify_new_game + reify_plan in tempdir
+        with tempfile.TemporaryDirectory() as tmp:
+            proj_dir = str(Path(tmp) / "smoke_game")
+            ng_resp = client.request(
+                "tools/call",
+                {
+                    "name": "reify_new_game",
+                    "arguments": {"name": "smoke_game", "out": proj_dir, "modules": ["core", "sim", "ui", "audio"]},
+                },
+            )
+            ng, is_err = _parse_tool_payload(ng_resp)
+            assert is_err is False and ng["ok"] is True
+            assert (Path(proj_dir) / "game.spec.json").is_file()
+
+            plan_resp = client.request(
+                "tools/call",
+                {"name": "reify_plan", "arguments": {"spec": str(Path(proj_dir) / "game.spec.json")}},
+            )
+            plan, is_err = _parse_tool_payload(plan_resp)
+            assert is_err is False and plan["ok"] is True
+
+        # 14. tools/call -> validation checks (reify_gate & reify_sweep)
         gate_resp = client.request("tools/call", {"name": "reify_gate", "arguments": {}})
         gate, is_err = _parse_tool_payload(gate_resp)
-        assert is_err is True
-        assert "Missing required parameter" in gate["error"]
+        assert is_err is True and "Missing required parameter" in gate["error"]
 
-        # 10. tools/call -> reify_sweep validation (missing spec/grid returns clean structured error)
         sweep_resp = client.request("tools/call", {"name": "reify_sweep", "arguments": {}})
         sweep, is_err = _parse_tool_payload(sweep_resp)
-        assert is_err is True
-        assert "spec" in sweep["error"]
+        assert is_err is True and "spec" in sweep["error"]
 
-        # 11. unknown method -> -32601
+        # 15. unknown method -> -32601
         unk = client.request("nonexistent/method")
         assert unk["error"]["code"] == -32601
     finally:
@@ -210,9 +298,10 @@ def test_live_reify_cli() -> None:
 
 
 def main() -> int:
-    test_missing_binary_guidance()
+    test_unit_receipt_collector_and_flag_wiring()
     test_live_reify_cli()
-    print("ALL reify-mcp stdio e2e tests PASSED (0 errors)")
+    test_missing_binary_guidance()
+    print("ALL reify-mcp v0.3.0 stdio e2e tests PASSED (29/29 CLI tools verified, 0 errors)")
     return 0
 
 

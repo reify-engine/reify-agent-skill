@@ -1,4 +1,4 @@
-# Reify v0.2.0 에이전트 스킬 & 원프롬프트 3D 챌린지
+# Reify v0.3.0 에이전트 스킬 & 원프롬프트 3D 챌린지
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
@@ -14,11 +14,11 @@
 
 `reify new-game --name domino_arena --out ./domino_arena --modules 'core;sim;ui;audio'`로 프로젝트를 생성하고 외부 에셋 0바이트로 3D **물리 공진 도미노 & 진자 아레나**를 `src/game_v3.cpp`와 `scene_manifest.json`으로 구현해줘:
 - 조명된 아레나 바닥 위 중앙 진자와 나선형으로 배치된 24개 절차적 석조 도미노(`reify.scene_manifest/1`의 procedural 메시/재질만 사용).
-- Zone A 결정론 60Hz 시뮬레이션(단일 `alignas(64)` POD `State`, `libm` 호출 0건 — 정수 연산 또는 `ae::core::det_*`만 사용).
+- Zone A 결정론 60Hz 시뮬레이션(단일 `alignas(64)` 순수 POD `State`, `static` 컨테이너·`libm` 호출 0건 — 정수 연산 또는 `ae::core::det_*`만 사용).
 - 액션(1=진자 좌측 가속, 2=우측 가속, 3=공진 충격파)으로 연쇄 전도를 일으키고 24개가 모두 쓰러지면 `outcome = 1`("cascade_cleared") 달성.
-- 충돌마다 공간 오디오 큐(`extract_step_events`)와 WCAG 대비를 통과하는 HUD(`0xAABBGGRR` 드로우 vs `0xRRGGBBAA` `AeHudSlotV2`) 출력.
-- `reify build` -> `reify run --mode bot --seed 42 --ticks 360 --record ./run.aei3` -> `reify run --mode replay` 비트 일치 확인 -> `reify scan --no-gpu` 이상 0건 -> `reify why-silent` 사운드 확인 -> `python3 ./domino_arena/verify.py` (exit 0)까지 완주해줘.
-- 마지막에 `state_chain_sha256`, 클리어 틱 수, 내 OS에서 3D 창을 띄우는 정확한 명령(Linux Vulkan은 `reify play --assets ...`, macOS ARM64는 `macos_metal_minimal` 호스트)을 알려줘.
+- 충돌마다 공간 오디오 큐(`extract_step_events`, 0-기반 `pre_step_tick`으로 `ae_clock_event_sample(&s.clock, s.tick - 1, 0u)` 호출)와 WCAG 대비를 통과하는 HUD(`0xAABBGGRR` 드로우 vs `0xRRGGBBAA` `AeHudSlotV2`, 한글/UTF-8 사용 시 `--font <path.ttf>` 지정) 출력.
+- `reify build` -> `reify run --mode bot --seed 42 --ticks 360 --record ./run.aei3` -> `reify run --mode replay` 비트 일치 확인 -> `reify scan --no-gpu` 이상 0건 -> `reify why-silent` 사운드 확인 -> `python3 ./domino_arena/verify.py` (exit 0, SHA-256 `receipt.sha256` 생성)까지 완주해줘.
+- 마지막에 `state_chain_sha256`, 클리어 틱 수, macOS Apple Silicon Metal 및 Linux Vulkan에서 바로 3D 창을 여는 네이티브 명령(`reify play --game "$GAME" --assets ./domino_arena/scene_manifest.json`)을 알려줘.
 ```
 
 ### 챌린지 2 — `reify explore`로 소프트락 0을 수학적으로 증명하는 에어락 퍼즐 던전

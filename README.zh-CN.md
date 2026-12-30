@@ -1,4 +1,4 @@
-# Reify v0.2.0 智能体技能包与单提示词 3D 挑战
+# Reify v0.3.0 智能体技能包与单提示词 3D 挑战
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
@@ -14,11 +14,11 @@
 
 运行 `reify new-game --name domino_arena --out ./domino_arena --modules 'core;sim;ui;audio'`，零外部美术资源在 `src/game_v3.cpp` 和 `scene_manifest.json` 中实现 3D **物理共振多米诺与摆锤竞技场**：
 - 在带光照的 3D 竞技场地板上放置中央摆锤与呈螺旋排列的 24 块程序化石柱多米诺（全部使用 `reify.scene_manifest/1` 的 procedural 网格与材质）。
-- Zone A 确定性 60Hz 仿真（单个 `alignas(64)` POD `State`，零 `libm` 调用，仅用整数或 `ae::core::det_*`）。
+- Zone A 确定性 60Hz 仿真（单个 `alignas(64)` 纯 POD `State`，零 `static` 容器与零 `libm` 调用，仅用整数或 `ae::core::det_*`）。
 - 动作（1=向左推摆锤，2=向右推摆锤，3=触发共振冲击波）引爆连锁倾倒，24 块全部倒下后触发 `outcome = 1`（"cascade_cleared"）。
-- 每次碰撞发送空间音频事件（`extract_step_events`），并提供符合 WCAG 对比度的 HUD（绘制用 `0xAABBGGRR`，`AeHudSlotV2` 用 `0xRRGGBBAA`）。
-- 依次完成 `reify build`、`reify run --mode bot --seed 42 --ticks 360 --record ./run.aei3`、`reify run --mode replay` 比特级一致性验证、`reify scan --no-gpu`（0 异常）、`reify why-silent` 验证，以及 `python3 ./domino_arena/verify.py`（exit 0）。
-- 输出最终 `state_chain_sha256`、通关 tick 数，以及在我当前操作系统上打开 3D 窗口的准确命令（Linux Vulkan 使用 `reify play --assets ...`，macOS ARM64 使用 `macos_metal_minimal` 宿主）。
+- 每次碰撞发送空间音频事件（`extract_step_events`，传入 0 起始 `pre_step_tick` 即 `ae_clock_event_sample(&s.clock, s.tick - 1, 0u)`），并提供符合 WCAG 对比度的 HUD（绘制用 `0xAABBGGRR`，`AeHudSlotV2` 用 `0xRRGGBBAA`；非 ASCII 文本请传 `--font <path.ttf>`）。
+- 依次完成 `reify build`、`reify run --mode bot --seed 42 --ticks 360 --record ./run.aei3`、`reify run --mode replay` 比特级一致性验证、`reify scan --no-gpu`（0 异常）、`reify why-silent` 验证，以及 `python3 ./domino_arena/verify.py`（exit 0，生成 SHA-256 `receipt.sha256`）。
+- 输出最终 `state_chain_sha256`、通关 tick 数，以及在 macOS Apple Silicon Metal 与 Linux Vulkan 上直接打开原生 3D 窗口的命令（`reify play --game "$GAME" --assets ./domino_arena/scene_manifest.json`）。
 ```
 
 ### 挑战 2 — 用 `reify explore` 形式化证明零死锁的气闸解谜地牢

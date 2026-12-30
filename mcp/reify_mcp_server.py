@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Optional external MCP (Model Context Protocol) stdio adapter for Reify.
+"""Optional external MCP (Model Context Protocol) stdio adapter for Reify v0.3.0.
 
 Zero external Python dependencies (Python 3.10+ stdlib only).
-Invokes the native `reify` CLI binary via subprocess; contains zero engine C++
-coupling and leaves the Reify C++23 core 100% AI-neutral.
+Invokes the native `reify` CLI binary via subprocess (`shell=False`) and exposes
+all 29 Reify v0.3.0 CLI subcommands 1:1 as MCP tools, leaving the C++23 engine
+core 100% AI-neutral.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 SERVER_NAME = "reify-mcp"
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = "0.3.0"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-03-26", "2024-11-05")
 DEFAULT_TIMEOUT_SEC = 60.0
 MIN_TIMEOUT_SEC = 1.0
@@ -59,9 +60,7 @@ def _clamp_timeout(raw: Any) -> float:
 
 def _try_parse_json(text: str) -> Any | None:
     stripped = text.strip()
-    if not stripped:
-        return None
-    if stripped[0] not in ("{", "["):
+    if not stripped or stripped[0] not in ("{", "["):
         return None
     try:
         return json.loads(stripped)
@@ -140,6 +139,22 @@ def _append_flag(args: list[str], flag: str, enabled: Any) -> None:
         args.append(flag)
 
 
+def _append_repeat(args: list[str], flag: str, value: Any) -> None:
+    if isinstance(value, list):
+        for item in value:
+            if item is not None and item != "":
+                args.extend([flag, str(item)])
+    elif isinstance(value, str) and value.strip():
+        args.extend([flag, value.strip()])
+
+
+def _append_joined(args: list[str], flag: str, value: Any, sep: str = ",") -> None:
+    if isinstance(value, list) and value:
+        args.extend([flag, sep.join(str(x) for x in value)])
+    elif isinstance(value, str) and value.strip():
+        args.extend([flag, value.strip()])
+
+
 def _append_extra_args(args: list[str], extra: Any) -> None:
     if isinstance(extra, list):
         for item in extra:
@@ -163,26 +178,761 @@ def _missing_binary_response() -> tuple[dict[str, Any], bool]:
     )
 
 
+def _collect_gate_receipts(out_dir: Path) -> dict[str, Any]:
+    """Read authoritative `reify gate` outputs (`report.json` and `receipt.sha256`)."""
+    receipts: dict[str, Any] = {}
+    if not out_dir.is_dir():
+        return receipts
+    report_path = out_dir / "report.json"
+    if report_path.is_file():
+        try:
+            receipts["report.json"] = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            receipts["report.json"] = str(report_path)
+    receipt_path = out_dir / "receipt.sha256"
+    if receipt_path.is_file():
+        try:
+            receipts["receipt.sha256"] = receipt_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            receipts["receipt.sha256"] = str(receipt_path)
+    return receipts
+
+
+# ---------------------------------------------------------------------------
+# Declarative 1:1 specification of all 29 Reify v0.3.0 CLI subcommands
+# Option tuple format: (param_key, cli_flag, kind, schema_dict)
+#   kind in {"opt", "flag", "repeat", "csv", "semi"}
+# ---------------------------------------------------------------------------
+def _s(typ: str, desc: str = "", **extra: Any) -> dict[str, Any]:
+    d: dict[str, Any] = {"type": typ}
+    if desc:
+        d["description"] = desc
+    d.update(extra)
+    return d
+
+
+def _str_or_arr(item_type: str, desc: str = "") -> dict[str, Any]:
+    d: dict[str, Any] = {
+        "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": item_type}},
+        ]
+    }
+    if desc:
+        d["description"] = desc
+    return d
+
+
+COMMAND_SPECS: list[dict[str, Any]] = [
+    {
+        "tool": "reify_abi",
+        "subcmd": "abi",
+        "description": "Emit ABI v3/v2/v1 and Scene ABI layout introspection JSON (`reify abi`).",
+        "options": [],
+    },
+    {
+        "tool": "reify_build",
+        "subcmd": "build",
+        "description": "Configure and build a Reify game project against a precompiled SDK (`reify build`).",
+        "required": ["project"],
+        "options": [
+            ("project", "--project", "opt", _s("string", "Path to Reify game project directory.")),
+            ("sdk", "--sdk", "opt", _s("string", "Optional SDK prefix override.")),
+            ("build_dir", "--build-dir", "opt", _s("string", "Optional build directory.")),
+            ("config", "--config", "opt", _s("string", "CMake build configuration.", enum=["Release", "Debug"])),
+            ("jobs", "--jobs", "opt", _s("integer", "Parallel build jobs.")),
+        ],
+    },
+    {
+        "tool": "reify_chrono_crowd",
+        "subcmd": "chrono-crowd",
+        "description": (
+            "Verify reversible modular integer symplectic time field (`ae::sim::chrono`, Z/2^64Z only) "
+            "or deterministic Eikonal surround crowd (`ae::sim::crowd`) (`reify chrono-crowd`)."
+        ),
+        "options": [
+            ("verify_reversal", "--verify-reversal", "flag", _s("boolean", "Run modular Z/2^64Z symplectic reversal test.")),
+            ("verify_crowd", "--verify-crowd", "flag", _s("boolean", "Run Eikonal surround crowd parity test.")),
+            ("bodies", "--bodies", "opt", _s("integer", "Body count for reversal check.")),
+            ("agents", "--agents", "opt", _s("integer", "CPU agent count for Eikonal crowd check.")),
+            ("ticks", "--ticks", "opt", _s("integer", "Tick count.")),
+            ("grid", "--grid", "opt", _s("integer", "Eikonal grid width.")),
+            ("threads", "--threads", "opt", _s("integer", "Worker thread count.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("out", "--out", "opt", _s("string", "Output JSON report path.")),
+        ],
+    },
+    {
+        "tool": "reify_consensus",
+        "subcmd": "consensus",
+        "description": (
+            "Run transport-agnostic in-memory rollback state kernel & Merkle-Witness verifier "
+            "(`ae::consensus`, `reify consensus`, no OS socket layer)."
+        ),
+        "options": [
+            ("self_test", "--self-test", "flag", _s("boolean", "Run witness verifier self-test.")),
+            ("tamper_audit", "--tamper-audit", "flag", _s("boolean", "Run tamper rejection audit.")),
+            ("rollback_sim", "--rollback-sim", "flag", _s("boolean", "Run in-memory rollback timeline simulation.")),
+            ("pages", "--pages", "opt", _s("integer", "Sparse Merkle page count.")),
+            ("dirty_k", "--dirty-k", "opt", _s("integer", "Dirty pages per tick.")),
+            ("iters", "--iters", "opt", _s("integer", "Iteration count.")),
+            ("ticks", "--ticks", "opt", _s("integer", "Simulation tick count.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("out", "--out", "opt", _s("string", "Output JSON report path.")),
+        ],
+    },
+    {
+        "tool": "reify_continuum",
+        "subcmd": "continuum",
+        "description": (
+            "Run Morton 8x8x8 sparse continuum surgical cleavage (`--cleave-check`) and "
+            "5-stage KCL conservation field (`--field-chain`) (`reify continuum`)."
+        ),
+        "options": [
+            ("cleave_check", "--cleave-check", "flag", _s("boolean", "Verify watertight surgical cleavage.")),
+            ("field_chain", "--field-chain", "flag", _s("boolean", "Verify 5-stage KCL elemental field chain.")),
+            ("spec", "--spec", "opt", _s("string", "Optional continuum spec JSON path.")),
+            ("bricks_x", "--bricks-x", "opt", _s("integer", "Brick grid X dimension.")),
+            ("bricks_y", "--bricks-y", "opt", _s("integer", "Brick grid Y dimension.")),
+            ("bricks_z", "--bricks-z", "opt", _s("integer", "Brick grid Z dimension.")),
+            ("threads", "--threads", "opt", _s("integer", "Worker thread count.")),
+            ("out", "--out", "opt", _s("string", "Output JSON report path.")),
+        ],
+    },
+    {
+        "tool": "reify_deadline",
+        "subcmd": "deadline",
+        "description": (
+            "Latest-feasible-decision deadline back-calculator (`L_safe`/`L_limit`, `reify.deadline/1`, "
+            "0% value scoring) (`reify deadline`)."
+        ),
+        "options": [
+            ("spec", "--spec", "opt", _s("string", "Deadline spec JSON path.")),
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin.")),
+            ("tape_a", "--tape-a", "opt", _s("string", "Primary input tape (.aei3).")),
+            ("tape_b", "--tape-b", "opt", _s("string", "Alternate input tape (.aei3).")),
+            ("branch_tick", "--branch-tick", "opt", _s("integer", "Tick to inject alternate action.")),
+            ("alt_action", "--alt-action", "opt", _s("integer", "Alternate action ID.")),
+            ("ticks", "--ticks", "opt", _s("integer", "Tick horizon.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("out", "--out", "opt", _s("string", "Output JSON report path.")),
+        ],
+    },
+    {
+        "tool": "reify_diff",
+        "subcmd": "diff",
+        "description": "Causal pre/post-build diff across state, audio, and render channels (`reify diff`).",
+        "options": [
+            ("before", "--before", "opt", _s("string", "Before game plugin (.so/.dylib).")),
+            ("after", "--after", "opt", _s("string", "After game plugin (.so/.dylib).")),
+            ("game", "--game", "opt", _s("string", "Single game plugin when comparing two tapes.")),
+            ("tape", "--tape", "opt", _s("string", "Shared input tape (.aei3).")),
+            ("tape_a", "--tape-a", "opt", _s("string", "Tape A (.aei3).")),
+            ("tape_b", "--tape-b", "opt", _s("string", "Tape B (.aei3).")),
+            ("ticks", "--ticks", "opt", _s("integer", "Tick count.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("speed", "--speed", "opt", _s("string", "Rational speed (num/den).")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("before_frame", "--before-frame", "opt", _s("string", "Before frame (.png/.aeraw).")),
+            ("after_frame", "--after-frame", "opt", _s("string", "After frame (.png/.aeraw).")),
+            ("render_tick", "--render-tick", "opt", _s("integer", "Tick to capture frame.")),
+            ("out", "--out", "opt", _s("string", "Output diff JSON path.")),
+            ("fail_on_diff", "--fail-on-diff", "flag", _s("boolean", "Exit 1 if any divergence is detected.")),
+        ],
+    },
+    {
+        "tool": "reify_explore",
+        "subcmd": "explore",
+        "description": (
+            "CoW+Merkle state-hash deduplicated deterministic BFS reachability & softlock verifier "
+            "(`reify.explore/1`, `reify explore`)."
+        ),
+        "required": ["game"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("threads", "--threads", "opt", _s("integer", "Worker thread count.")),
+            ("max_depth", "--max-depth", "opt", _s("integer", "Maximum BFS depth.")),
+            ("max_states", "--max-states", "opt", _s("integer", "Maximum unique states to visit.")),
+            ("deadlock_horizon", "--deadlock-horizon", "opt", _s("integer", "Deadlock detection horizon.")),
+            ("actions", "--actions", "opt", _s("integer", "Action count (1..N).")),
+            ("action_list", "--action-list", "csv", _str_or_arr("integer", "Explicit action IDs (e.g. '1,2,3,4' or [1,2,3,4]).")),
+            ("include_noop", "--include-noop", "flag", _s("boolean", "Include noop action 0.")),
+            ("dedup", "--dedup", "opt", _s("string", "State deduplication mode.", enum=["cow_merkle", "entity_quantized", "summary_hash64"])),
+            ("ignore_bytes", "--ignore-bytes", "opt", _s("string", "Byte ranges to ignore during dedup (e.g. '0:8').")),
+            ("target_outcome", "--target-outcome", "opt", _s("integer", "Target outcome ID to reach.")),
+            ("target_l3", "--target-l3", "opt", _s("string", "Target L3 mask.")),
+            ("stop_on_invariant", "--stop-on-invariant", "flag", _s("boolean", "Stop immediately on invariant failure.")),
+            ("stop_on_target", "--stop-on-target", "flag", _s("boolean", "Stop immediately upon reaching target.")),
+            ("out_dir", "--out-dir", "opt", _s("string", "Output directory for witness tapes and report.")),
+            ("out", "--out", "opt", _s("string", "Output report JSON path.")),
+        ],
+    },
+    {
+        "tool": "reify_fork_patch",
+        "subcmd": "fork-patch",
+        "description": (
+            "Mid-tick snapshot parallel surgical diff (.so pair, --patch-cpp, or --patch-shader) "
+            "plus 2x2 fork_diff_sheet.png (`reify fork-patch`)."
+        ),
+        "required": ["snapshot"],
+        "options": [
+            ("snapshot", "--snapshot", "opt", _s("string", "Snapshot path (.lss2 or .v3snap).")),
+            ("before", "--before", "opt", _s("string", "Before plugin (.so/.dylib).")),
+            ("after", "--after", "opt", _s("string", "After plugin (.so/.dylib).")),
+            ("game", "--game", "opt", _s("string", "Plugin for --patch-shader mode.")),
+            ("patch_cpp", "--patch-cpp", "opt", _s("string", "Patched C++ source file to compile & compare.")),
+            ("patch_shader", "--patch-shader", "opt", _s("string", "Patched GLSL shader ([slot=]file.glsl).")),
+            ("tape", "--tape", "opt", _s("string", "Input tape (.aei3).")),
+            ("assets", "--assets", "opt", _s("string", "Scene manifest JSON.")),
+            ("window", "--window", "opt", _s("integer", "Tick window after snapshot (default 60).")),
+            ("render_tick", "--render-tick", "opt", _s("integer", "Render tick offset.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("width", "--width", "opt", _s("integer", "Render width.")),
+            ("height", "--height", "opt", _s("integer", "Render height.")),
+            ("no_gpu", "--no-gpu", "flag", _s("boolean", "Run CPU-only diff without GPU rendering.")),
+            ("no_cache", "--no-cache", "flag", _s("boolean", "Disable incremental patch compilation cache.")),
+            ("validate", "--validate", "flag", _s("boolean", "Enable GPU validation layers.")),
+            ("out", "--out", "opt", _s("string", "Output directory.")),
+        ],
+    },
+    {
+        "tool": "reify_fuzz",
+        "subcmd": "fuzz",
+        "description": "Multi-threaded deterministic ABI v3 fuzzer with delta-debug shrinking (`reify fuzz`).",
+        "required": ["game", "ticks"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("ticks", "--ticks", "opt", _s("integer", "Total fuzz ticks.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("max_ticks_per_run", "--max-ticks-per-run", "opt", _s("integer", "Max ticks per fuzz episode.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("threads", "--threads", "opt", _s("integer", "Worker thread count.")),
+            ("sandbox", "--sandbox", "flag", _s("boolean", "Run fuzzing in isolated ae_plugin_worker sandbox.")),
+            ("in_process", "--in-process", "flag", _s("boolean", "Run fuzzing in-process.")),
+            ("timeout_ms", "--timeout-ms", "opt", _s("integer", "Sandbox timeout in ms.")),
+            ("mem_limit_mb", "--mem-limit-mb", "opt", _s("integer", "Sandbox memory limit in MiB.")),
+            ("require_l3", "--require-l3", "flag", _s("boolean", "Require all L3 coverage cells.")),
+            ("no_shrink", "--no-shrink", "flag", _s("boolean", "Disable delta-debug counterexample shrinking.")),
+            ("golden", "--golden", "opt", _s("string", "Golden report JSON path.")),
+            ("out", "--out", "opt", _s("string", "Output directory.")),
+        ],
+    },
+    {
+        "tool": "reify_gate",
+        "subcmd": "gate",
+        "description": (
+            "Evaluate a policy and bundle in an isolated sandbox to issue a fail-closed promotion "
+            "verdict and collect `report.json` + SHA-256 tamper-evident `receipt.sha256` (`reify gate`)."
+        ),
+        "required": ["policy", "policy_sha", "bundle", "out"],
+        "options": [
+            ("policy", "--policy", "opt", _s("string", "Path to policy JSON file.")),
+            ("policy_sha", "--policy-sha", "opt", _s("string", "Expected SHA-256 hex digest of policy.")),
+            ("bundle", "--bundle", "opt", _s("string", "Path to bundle JSON file.")),
+            ("out", "--out", "opt", _s("string", "Fresh output directory for report.json and receipt.sha256.")),
+            ("gates", "--gates", "csv", _str_or_arr("string", "Subset of gates (e.g. 'G1,G2' or ['G1','G2']).")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("timeout_ms", "--timeout-ms", "opt", _s("integer", "Per-gate sandbox timeout in ms.")),
+            ("mem_limit_mb", "--mem-limit-mb", "opt", _s("integer", "Sandbox memory limit in MiB.")),
+        ],
+    },
+    {
+        "tool": "reify_inspect",
+        "subcmd": "inspect",
+        "description": (
+            "Inspect frames, audio, meshes, or live GPU game output (Linux Vulkan 6-channel / "
+            "macOS Metal 4-channel) (`reify inspect`)."
+        ),
+        "options": [
+            ("frame", "--frame", "opt", _s("string", "Offline frame (.aeraw/.png).")),
+            ("ref_frame", "--ref-frame", "opt", _s("string", "Reference frame for comparison.")),
+            ("wav", "--wav", "opt", _s("string", "WAV file to inspect.")),
+            ("prewrite_f32", "--prewrite-f32", "opt", _s("string", "Pre-write float32 PCM file.")),
+            ("mesh", "--mesh", "opt", _s("string", "Mesh file (.aemesh/.glb/.gltf).")),
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("assets", "--assets", "opt", _s("string", "Scene manifest JSON (`reify.scene_manifest/1`).")),
+            ("max_instances", "--max-instances", "opt", _s("integer", "GPU instance cap (default 2048, max 65536).")),
+            ("sheet", "--sheet", "opt", _s("string", "Vision sheet mode.", enum=["turntable", "motion-strip"])),
+            ("entity", "--entity", "opt", _s("integer", "Target entity ID.")),
+            ("ticks", "--ticks", "opt", _s("string", "Tick range (t0..t1) for motion-strip.")),
+            ("samples", "--samples", "opt", _s("integer", "Sample count for motion-strip.")),
+            ("clip", "--clip", "opt", _s("string", "Animation clip name.")),
+            ("phase", "--phase", "opt", _s("number", "Normalized animation phase [0..1].")),
+            ("tier", "--tier", "opt", _s("string", "Renderer tier.", enum=["T1", "T2", "T3"])),
+            ("tick", "--tick", "opt", _s("integer", "Simulation tick to inspect.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("tape", "--tape", "opt", _s("string", "Input tape (.aei3).")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("width", "--width", "opt", _s("integer", "Render width.")),
+            ("height", "--height", "opt", _s("integer", "Render height.")),
+            ("pixel", "--pixel", "repeat", _str_or_arr("string", "Pixel coordinate(s) 'x,y' for per-draw provenance.")),
+            ("out", "--out", "opt", _s("string", "Output directory.")),
+            ("shader_dir", "--shader-dir", "opt", _s("string", "Custom SPIR-V/MSL shader directory.")),
+            ("font", "--font", "opt", _s("string", "Path to UTF-8 .ttf font file.")),
+            ("validate", "--validate", "flag", _s("boolean", "Enable GPU validation layers.")),
+            ("no_gpu", "--no-gpu", "flag", _s("boolean", "Disable GPU rendering.")),
+        ],
+    },
+    {
+        "tool": "reify_modules",
+        "subcmd": "modules",
+        "description": "Emit Reify 18-module support, dependency DAG, and capabilities JSON (`reify modules`).",
+        "options": [
+            ("sdk", "--sdk", "opt", _s("string", "Optional SDK prefix path.")),
+        ],
+    },
+    {
+        "tool": "reify_multiverse",
+        "subcmd": "multiverse",
+        "description": (
+            "Compile and execute N Reify-IR code variants x M universes via `ae::jit` "
+            "Reify-Wavefront + Reify-Slack (`reify multiverse`)."
+        ),
+        "options": [
+            ("spec", "--spec", "opt", _s("string", "Multiverse spec JSON path.")),
+            ("batch_bin", "--batch-bin", "opt", _s("string", "Binary batch file (.rfmb).")),
+            ("synthetic_bench", "--synthetic-bench", "flag", _s("boolean", "Run built-in synthetic benchmark.")),
+            ("variants", "--variants", "opt", _s("integer", "Number of IR code variants.")),
+            ("universes", "--universes", "opt", _s("integer", "Number of parallel universes.")),
+            ("ticks", "--ticks", "opt", _s("integer", "Tick count.")),
+            ("threads", "--threads", "opt", _s("integer", "Worker thread count.")),
+            ("backend", "--backend", "opt", _s("string", "Execution backend.", enum=["auto", "wavefront", "scalar", "interpreter", "portable_simd"])),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("full_variants", "--full-variants", "flag", _s("boolean", "Emit per-variant details.")),
+            ("out", "--out", "opt", _s("string", "Output JSON report path.")),
+        ],
+    },
+    {
+        "tool": "reify_new_game",
+        "subcmd": "new-game",
+        "description": "Scaffold a standalone ABI v3 game plugin project (`reify new-game`; overwrites target dir).",
+        "required": ["name", "out"],
+        "options": [
+            ("name", "--name", "opt", _s("string", "Game identifier (valid C/CMake identifier).")),
+            ("out", "--out", "opt", _s("string", "Target project directory (overwritten if existing).")),
+            ("modules", "--modules", "semi", _str_or_arr("string", "Semicolon-separated modules or list (e.g. 'core;sim;ui;audio').")),
+        ],
+    },
+    {
+        "tool": "reify_obligations",
+        "subcmd": "obligations",
+        "description": (
+            "Future-distinction save-pair hyperproperty verifier & greedy set-cover "
+            "(`reify.obligations/1`, 0% value scoring) (`reify obligations`)."
+        ),
+        "options": [
+            ("spec", "--spec", "opt", _s("string", "Obligations spec JSON path.")),
+            ("game", "--game", "opt", _s("string", "Path to candidate game plugin.")),
+            ("old_game", "--old-game", "opt", _s("string", "Optional baseline game plugin.")),
+            ("history_a", "--history-a", "opt", _s("string", "History A tape (.aei3).")),
+            ("history_b", "--history-b", "opt", _s("string", "History B tape (.aei3).")),
+            ("policy_tape", "--policy-tape", "repeat", _str_or_arr("string", "Probe policy tape(s) (.aei3).")),
+            ("policy_tapes", "--policy-tape", "repeat", _str_or_arr("string", "Alias for repeatable policy tapes.")),
+            ("pair_id", "--pair-id", "opt", _s("string", "Save-pair identifier.")),
+            ("keep_ticks", "--keep-ticks", "opt", _s("integer", "Keep horizon ticks.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("out", "--out", "opt", _s("string", "Output JSON report path.")),
+        ],
+    },
+    {
+        "tool": "reify_plan",
+        "subcmd": "plan",
+        "description": "Compute deterministic incremental module build DAG from `game.spec.json` (`reify plan`).",
+        "required": ["spec"],
+        "options": [
+            ("spec", "--spec", "opt", _s("string", "Path to game.spec.json.")),
+            ("prev_hashes", "--prev-hashes", "opt", _s("string", "Previous hash manifest JSON.")),
+            ("sdk", "--sdk", "opt", _s("string", "Optional SDK prefix.")),
+            ("config", "--config", "opt", _s("string", "Build configuration.", enum=["Release", "Debug"])),
+        ],
+    },
+    {
+        "tool": "reify_play",
+        "subcmd": "play",
+        "description": (
+            "Run interactive or headless real-time/replay game session on Linux Vulkan or macOS Metal "
+            "(`reify play`)."
+        ),
+        "required": ["game"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("record", "--record", "opt", _s("string", "Output tape path (.aei3).")),
+            ("replay", "--replay", "opt", _s("string", "Input tape path (.aei3) to replay.")),
+            ("resume_save", "--resume-save", "opt", _s("string", "Input LSS2 save to resume from.")),
+            ("save_out", "--save-out", "opt", _s("string", "Output LSS2 save path.")),
+            ("headless_window", "--headless-window", "flag", _s("boolean", "Run with hidden headless window.")),
+            ("relative_mouse", "--relative-mouse", "flag", _s("boolean", "Enable relative mouse capture mode.")),
+            ("assets", "--assets", "opt", _s("string", "Scene manifest JSON (`reify.scene_manifest/1`).")),
+            ("tier", "--tier", "opt", _s("string", "Renderer tier.", enum=["T1", "T2", "T3"])),
+            ("inject_key", "--inject-key", "repeat", _str_or_arr("string", "Injected key(s) '<tick>:<key>[:<action>]'.")),
+            ("inject_mouse", "--inject-mouse", "repeat", _str_or_arr("string", "Injected mouse event(s) '<tick>:<x>,<y>,<button>[,down|up|click|move]'.")),
+            ("inject_cmd", "--inject-cmd", "repeat", _str_or_arr("string", "Injected command(s) '<tick>:<action>[:<payload>]'.")),
+            ("ticks", "--ticks", "opt", _s("integer", "Maximum ticks to run.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("speed", "--speed", "opt", _s("string", "Rational speed (num/den).")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("out", "--out", "opt", _s("string", "Output directory.")),
+            ("width", "--width", "opt", _s("integer", "Window/render width.")),
+            ("height", "--height", "opt", _s("integer", "Window/render height.")),
+            ("late_ms", "--late-ms", "opt", _s("integer", "Late-frame threshold in ms.")),
+            ("shader_dir", "--shader-dir", "opt", _s("string", "Custom SPIR-V/MSL shader directory.")),
+            ("font", "--font", "opt", _s("string", "Path to UTF-8 .ttf font file.")),
+            ("max_instances", "--max-instances", "opt", _s("integer", "GPU instance cap (default 2048, max 65536).")),
+            ("validate", "--validate", "flag", _s("boolean", "Enable GPU validation layers.")),
+            ("no_gpu", "--no-gpu", "flag", _s("boolean", "Disable GPU rendering.")),
+        ],
+    },
+    {
+        "tool": "reify_prove",
+        "subcmd": "prove",
+        "description": "Run cross-ISA 0-bit ULP affine Smear Branch-and-Prune continuous formal verification (`reify prove`).",
+        "options": [
+            ("model", "--model", "opt", _s("string", "Built-in model name.", enum=["jump_landing_safe", "jump_landing_corner_defect", "projectile_clearance", "spring_damper_stability"])),
+            ("spec", "--spec", "opt", _s("string", "Custom formal verification spec JSON path.")),
+            ("max_boxes", "--max-boxes", "opt", _s("integer", "Maximum branch-and-prune boxes.")),
+            ("domain", "--domain", "opt", _s("string", "Domain override (lo:hi,...).")),
+            ("out", "--out", "opt", _s("string", "Output certificate JSON path.")),
+        ],
+    },
+    {
+        "tool": "reify_query_causal",
+        "subcmd": "query-causal",
+        "description": (
+            "Run sub-millisecond temporal causal queries, O(1) sensitivity ranking, and bifurcation "
+            "maps on `.aelg` spacetime ledgers (`reify query-causal`)."
+        ),
+        "options": [
+            ("ledger", "--ledger", "opt", _s("string", "Path to binary .aelg spacetime ledger.")),
+            ("input", "--input", "opt", _s("string", "Path to JSON ledger input.")),
+            ("demo_multiverse", "--demo-multiverse", "flag", _s("boolean", "Run built-in demo multiverse ledger.")),
+            ("universes", "--universes", "opt", _s("integer", "Universe count for demo mode.")),
+            ("ticks", "--ticks", "opt", _s("integer", "Tick count for demo mode.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("onset", "--onset", "opt", _s("string", "Onset predicate.")),
+            ("within_ticks", "--within-ticks", "opt", _s("integer", "Temporal horizon in ticks.")),
+            ("target", "--target", "opt", _s("string", "Target predicate.")),
+            ("onset_mode", "--onset-mode", "opt", _s("string", "Onset mode.", enum=["edge", "all"])),
+            ("window", "--window", "opt", _s("integer", "Pre-window width for sensitivity ranking.")),
+            ("target_col", "--target-col", "opt", _s("string", "Target column name.")),
+            ("negate_target", "--negate-target", "flag", _s("boolean", "Negate target predicate.")),
+            ("ref_universe", "--ref-universe", "opt", _s("integer", "Reference universe index.")),
+            ("max_hits", "--max-hits", "opt", _s("integer", "Maximum hits to return.")),
+            ("write_ledger", "--write-ledger", "opt", _s("string", "Write generated .aelg ledger path.")),
+            ("out", "--out", "opt", _s("string", "Output JSON report path.")),
+        ],
+    },
+    {
+        "tool": "reify_run",
+        "subcmd": "run",
+        "description": "Execute deterministic bot, replay, or pipe simulation (`reify run`).",
+        "required": ["game"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("mode", "--mode", "opt", _s("string", "Execution mode.", enum=["bot", "replay", "pipe"])),
+            ("resume_save", "--resume-save", "opt", _s("string", "Optional LSS2 save to resume from.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("ticks", "--ticks", "opt", _s("integer", "Tick count.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("speed", "--speed", "opt", _s("string", "Rational speed (num/den).")),
+            ("sandbox", "--sandbox", "flag", _s("boolean", "Run inside isolated ae_plugin_worker sandbox.")),
+            ("timeout_ms", "--timeout-ms", "opt", _s("integer", "Sandbox timeout in ms.")),
+            ("mem_limit_mb", "--mem-limit-mb", "opt", _s("integer", "Sandbox memory limit in MiB.")),
+            ("record", "--record", "opt", _s("string", "Record tape path (.aei3/.aei1).")),
+            ("input", "--input", "opt", _s("string", "Replay input tape path (.aei3/.aei1).")),
+            ("out", "--out", "opt", _s("string", "Output directory.")),
+            ("pipe_format", "--pipe-format", "opt", _s("string", "Pipe wire format.", enum=["bin", "jsonl"])),
+            ("render_tick", "--render-tick", "opt", _s("integer", "Optional CPU render tick.")),
+            ("write_wav", "--write-wav", "opt", _s("string", "Write 48 kHz WAV file path.")),
+            ("write_prewrite", "--write-prewrite", "opt", _s("string", "Write pre-write f32 PCM path.")),
+        ],
+    },
+    {
+        "tool": "reify_scan",
+        "subcmd": "scan",
+        "description": (
+            "2-tier temporal physical anomaly radar (`reify.scan/1`, 0% value judgment; "
+            "macOS runs CPU-only with `CPU_ONLY_NO_GPU`) (`reify scan`)."
+        ),
+        "required": ["game"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("tape", "--tape", "opt", _s("string", "Input tape (.aei3).")),
+            ("ticks", "--ticks", "opt", _s("integer", "Tick count.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("assets", "--assets", "opt", _s("string", "Scene manifest JSON.")),
+            ("top_k", "--top-k", "opt", _s("integer", "Top-K anomalies to return.")),
+            ("gpu_stride", "--gpu-stride", "opt", _s("integer", "GPU sampling tick stride (Linux Vulkan).")),
+            ("gpu_ticks", "--gpu-ticks", "opt", _s("string", "Explicit comma-separated GPU ticks.")),
+            ("max_gpu_bursts", "--max-gpu-bursts", "opt", _s("integer", "Maximum GPU burst captures.")),
+            ("no_gpu", "--no-gpu", "flag", _s("boolean", "Force CPU-only scan.")),
+            ("no_audio", "--no-audio", "flag", _s("boolean", "Disable audio anomaly channel.")),
+            ("validate", "--validate", "flag", _s("boolean", "Enable GPU validation layers.")),
+            ("emit_strip", "--emit-strip", "opt", _s("string", "Directory for anomaly strip frames.")),
+            ("sheet_out", "--sheet-out", "opt", _s("string", "Output PNG contact sheet path.")),
+            ("out", "--out", "opt", _s("string", "Output report JSON path.")),
+        ],
+    },
+    {
+        "tool": "reify_schema",
+        "subcmd": "schema",
+        "description": "Emit or validate authoritative Reify JSON Schemas (Draft 2020-12) (`reify schema`).",
+        "options": [
+            ("out", "--out", "opt", _s("string", "Directory to dump all JSON schema files.")),
+            ("validate", "--validate", "opt", _s("string", "JSON file to validate.")),
+            ("schema", "--schema", "opt", _s("string", "Schema name for --validate.")),
+        ],
+    },
+    {
+        "tool": "reify_selfplay",
+        "subcmd": "selfplay",
+        "description": "Run multi-seed deterministic bot self-play batch (`reify selfplay`).",
+        "required": ["game"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("seed", "--seed", "opt", _s("integer", "Base deterministic seed.")),
+            ("games", "--games", "opt", _s("integer", "Number of self-play games.")),
+            ("max_ticks", "--max-ticks", "opt", _s("integer", "Maximum ticks per game.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+        ],
+    },
+    {
+        "tool": "reify_sweep",
+        "subcmd": "sweep",
+        "description": "Single-pass 16..64 candidate parallel GPU variant explorer (Linux Vulkan) (`reify sweep`).",
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("assets", "--assets", "opt", _s("string", "Scene manifest JSON.")),
+            ("spec", "--spec", "opt", _s("string", "Sweep spec JSON path.")),
+            ("grid", "--grid", "repeat", _str_or_arr("string", "Grid axis/axes in `key=min:max:steps` format.")),
+            ("tier", "--tier", "opt", _s("string", "Renderer tier.", enum=["T1", "T2", "T3"])),
+            ("path", "--path", "opt", _s("string", "Sweep execution path.", enum=["auto", "fast", "full"])),
+            ("tick", "--tick", "opt", _s("integer", "Simulation tick.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("atlas_size", "--atlas-size", "opt", _s("integer", "Atlas size in pixels.")),
+            ("sheet_out", "--sheet-out", "opt", _s("string", "Output PNG atlas path.")),
+            ("out", "--out", "opt", _s("string", "Output report JSON path.")),
+            ("timing_out", "--timing-out", "opt", _s("string", "Output timing JSON path.")),
+            ("reverse", "--reverse", "flag", _s("boolean", "Reverse sweep ordering.")),
+            ("no_labels", "--no-labels", "flag", _s("boolean", "Omit cell text labels.")),
+            ("validate", "--validate", "flag", _s("boolean", "Enable GPU validation layers.")),
+        ],
+    },
+    {
+        "tool": "reify_vision_sheet",
+        "subcmd": "vision-sheet",
+        "description": (
+            "Generate zero-button AI vision sheets (`--sheet turntable | motion-strip`) on Linux Vulkan "
+            "or macOS Metal (`reify vision-sheet`)."
+        ),
+        "required": ["game", "sheet"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("sheet", "--sheet", "opt", _s("string", "Sheet layout.", enum=["turntable", "motion-strip"])),
+            ("assets", "--assets", "opt", _s("string", "Scene manifest JSON.")),
+            ("entity", "--entity", "opt", _s("integer", "Target entity ID.")),
+            ("tick", "--tick", "opt", _s("integer", "Simulation tick.")),
+            ("ticks", "--ticks", "opt", _s("string", "Tick range (t0..t1) for motion-strip.")),
+            ("samples", "--samples", "opt", _s("integer", "Keyframe sample count.")),
+            ("clip", "--clip", "opt", _s("string", "Animation clip name.")),
+            ("phase", "--phase", "opt", _s("number", "Normalized phase [0..1].")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("tape", "--tape", "opt", _s("string", "Input tape (.aei3).")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("out", "--out", "opt", _s("string", "Output directory.")),
+            ("shader_dir", "--shader-dir", "opt", _s("string", "Custom SPIR-V/MSL shader directory.")),
+            ("font", "--font", "opt", _s("string", "Path to UTF-8 .ttf font file.")),
+            ("validate", "--validate", "flag", _s("boolean", "Enable GPU validation layers.")),
+        ],
+    },
+    {
+        "tool": "reify_why_ignored",
+        "subcmd": "why-ignored",
+        "description": "Reverse causal 7-stage input ignore/fate tracer (`reify.why_ignored/1`, `reify why-ignored`).",
+        "required": ["game"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("tape", "--tape", "opt", _s("string", "Input tape (.aei3).")),
+            ("tick", "--tick", "opt", _s("integer", "Tick to trace.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("command_id", "--command-id", "opt", _s("integer", "Command ID to trace.")),
+            ("key", "--key", "opt", _s("string", "Canonical key name (e.g. 'E', 'Shift', 'RShift').")),
+            ("mouse", "--mouse", "opt", _s("string", "Mouse probe 'x,y[,btn]'.")),
+            ("speed", "--speed", "opt", _s("string", "Rational speed (num/den).")),
+            ("unfocused", "--unfocused", "flag", _s("boolean", "Simulate unfocused window.")),
+            ("ime_active", "--ime-active", "flag", _s("boolean", "Simulate active IME composition.")),
+            ("ui_rect", "--ui-rect", "opt", _s("string", "UI blocking rect 'id,x,y,w,h'.")),
+            ("ui_focused", "--ui-focused", "flag", _s("boolean", "Simulate UI widget focus capture.")),
+        ],
+    },
+    {
+        "tool": "reify_why_invisible",
+        "subcmd": "why-invisible",
+        "description": (
+            "2-stage reverse causal visual non-visibility tracker (`reify.why_missing/1`, "
+            "Linux Vulkan & macOS Metal) (`reify why-invisible`)."
+        ),
+        "required": ["game", "target"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("target", "--target", "opt", _s("string", "Target selector (`entity:ID`, `draw:IDX`, or `ui:IDX`).")),
+            ("assets", "--assets", "opt", _s("string", "Scene manifest JSON.")),
+            ("tier", "--tier", "opt", _s("string", "Renderer tier.", enum=["T1", "T2", "T3"])),
+            ("tick", "--tick", "opt", _s("integer", "Simulation tick.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("tape", "--tape", "opt", _s("string", "Input tape (.aei3).")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("width", "--width", "opt", _s("integer", "Render width.")),
+            ("height", "--height", "opt", _s("integer", "Render height.")),
+            ("max_instances", "--max-instances", "opt", _s("integer", "GPU instance cap.")),
+            ("font", "--font", "opt", _s("string", "Path to UTF-8 .ttf font file.")),
+            ("out", "--out", "opt", _s("string", "Output JSON report path.")),
+            ("validate", "--validate", "flag", _s("boolean", "Enable GPU validation layers.")),
+        ],
+    },
+    {
+        "tool": "reify_why_silent",
+        "subcmd": "why-silent",
+        "description": "Reverse causal audio silence/drop tracer (`reify.why_silent/1`, `reify why-silent`).",
+        "required": ["game"],
+        "options": [
+            ("game", "--game", "opt", _s("string", "Path to ABI v3 game plugin (.so/.dylib).")),
+            ("tape", "--tape", "opt", _s("string", "Input tape (.aei3).")),
+            ("tick", "--tick", "opt", _s("integer", "Tick to trace.")),
+            ("seed", "--seed", "opt", _s("integer", "Deterministic seed.")),
+            ("config", "--config", "opt", _s("string", "Optional game config file.")),
+            ("data_pack", "--data-pack", "opt", _s("string", "Optional data pack file.")),
+            ("cause_event_id", "--cause-event-id", "opt", _s("integer", "64-bit cause event ID.")),
+            ("cue_id", "--cue-id", "opt", _s("integer", "Audio cue ID.")),
+            ("sfx_gain", "--sfx-gain", "opt", _s("number", "SFX bus gain override.")),
+            ("master_gain", "--master-gain", "opt", _s("number", "Master bus gain override.")),
+            ("cull_radius", "--cull-radius", "opt", _s("number", "Spatial cull radius.")),
+            ("listener", "--listener", "opt", _s("string", "Listener position 'x,y,z'.")),
+            ("ring_capacity", "--ring-capacity", "opt", _s("integer", "Audio ring buffer capacity.")),
+            ("no_drain_ring", "--no-drain-ring", "flag", _s("boolean", "Simulate undrained audio ring buffer.")),
+        ],
+    },
+]
+
+assert len(COMMAND_SPECS) == 29, f"Expected 29 CLI subcommand specs, got {len(COMMAND_SPECS)}"
+
+
+def _build_args_from_spec(spec: dict[str, Any], params: dict[str, Any]) -> tuple[list[str] | None, dict[str, Any] | None]:
+    required = spec.get("required", [])
+    if required and not params.get("extra_args"):
+        missing = [k for k in required if params.get(k) is None or params.get(k) == ""]
+        if missing:
+            return None, {
+                "ok": False,
+                "error": f"Missing required parameter(s) for `reify {spec['subcmd']}`: {', '.join(missing)}",
+            }
+
+    if spec["subcmd"] == "sweep" and not params.get("spec") and not params.get("grid") and not params.get("extra_args"):
+        return None, {
+            "ok": False,
+            "error": "Provide either `spec` (<sweep_spec.json>) or `grid` (list of `key=min:max:steps`).",
+        }
+
+    args: list[str] = [spec["subcmd"]]
+    for param_key, cli_flag, kind, _schema in spec["options"]:
+        val = params.get(param_key)
+        if kind == "opt":
+            _append_opt(args, cli_flag, val)
+        elif kind == "flag":
+            _append_flag(args, cli_flag, val)
+        elif kind == "repeat":
+            _append_repeat(args, cli_flag, val)
+        elif kind == "csv":
+            _append_joined(args, cli_flag, val, ",")
+        elif kind == "semi":
+            _append_joined(args, cli_flag, val, ";")
+    _append_extra_args(args, params.get("extra_args"))
+    return args, None
+
+
+def _make_tool_definition(spec: dict[str, Any]) -> dict[str, Any]:
+    props: dict[str, Any] = {}
+    for param_key, _cli_flag, _kind, schema in spec["options"]:
+        props[param_key] = schema
+    props["extra_args"] = {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": "Additional raw CLI arguments forwarded verbatim.",
+    }
+    props["cwd"] = {"type": "string", "description": "Optional working directory."}
+    props["timeout_sec"] = {
+        "type": "number",
+        "description": "Subprocess timeout in seconds (1-600, default 60).",
+    }
+    input_schema: dict[str, Any] = {
+        "type": "object",
+        "properties": props,
+        "additionalProperties": False,
+    }
+    if spec.get("required"):
+        input_schema["required"] = list(spec["required"])
+    return {
+        "name": spec["tool"],
+        "description": spec["description"],
+        "inputSchema": input_schema,
+    }
+
+
+def _make_handler(spec: dict[str, Any]):
+    def _handler(params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        binary = resolve_reify_binary()
+        if not binary:
+            return _missing_binary_response()
+
+        args, err = _build_args_from_spec(spec, params)
+        if err is not None or args is None:
+            return err or {"ok": False, "error": "invalid arguments"}, True
+
+        res = _run_reify(
+            binary,
+            args,
+            timeout_sec=_clamp_timeout(params.get("timeout_sec")),
+            cwd=params.get("cwd"),
+        )
+        if spec["subcmd"] == "gate" and params.get("out"):
+            receipts = _collect_gate_receipts(Path(str(params["out"])))
+            if receipts:
+                res["receipts"] = receipts
+        return res, not res["ok"]
+
+    return _handler
+
+
+# Backwards-compatible legacy handlers (callable by name without inflating the 29-tool list)
 def handle_reify_status(params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     binary = resolve_reify_binary()
     if not binary:
         return _missing_binary_response()
-
     timeout_sec = _clamp_timeout(params.get("timeout_sec"))
     ver_res = _run_reify(binary, ["--version"], timeout_sec=timeout_sec)
     cmds_res = _run_reify(binary, ["--list-commands"], timeout_sec=timeout_sec)
-
     ver_data = ver_res.get("result") if isinstance(ver_res.get("result"), dict) else {}
     cmds_data = cmds_res.get("result") if isinstance(cmds_res.get("result"), dict) else {}
-
-    commands: list[dict[str, Any]] = []
-    if isinstance(cmds_data.get("commands"), list):
-        commands = cmds_data["commands"]
-    else:
-        help_res = _run_reify(binary, ["--help"], timeout_sec=timeout_sec)
-        if help_res.get("stdout"):
-            commands = [{"help_text": help_res["stdout"]}]
-
+    commands = cmds_data.get("commands") if isinstance(cmds_data.get("commands"), list) else []
     out: dict[str, Any] = {
         "ok": ver_res.get("ok", False),
         "installed": True,
@@ -199,646 +949,38 @@ def handle_reify_status(params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
         "commands": commands,
         "version_raw": ver_data or ver_res.get("stdout"),
     }
-
     if params.get("include_abi") is True:
         abi_res = _run_reify(binary, ["abi"], timeout_sec=timeout_sec)
         out["abi"] = abi_res.get("result") or abi_res.get("stdout")
-
     if params.get("include_modules") is True:
         mod_res = _run_reify(binary, ["modules"], timeout_sec=timeout_sec)
         out["modules"] = mod_res.get("result") or mod_res.get("stdout")
-
     return out, not out["ok"]
 
 
-def handle_reify_gate(params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    binary = resolve_reify_binary()
-    if not binary:
-        return _missing_binary_response()
-
-    required = ("policy", "policy_sha", "bundle", "out")
-    missing = [key for key in required if not params.get(key)]
-    if missing:
-        return (
-            {
-                "ok": False,
-                "error": f"Missing required parameter(s) for reify gate: {', '.join(missing)}",
-                "usage": (
-                    "reify gate --policy <policy.json> --policy-sha <sha256> "
-                    "--bundle <bundle.json> --out <fresh_dir> [--gates <G1,G2,...>]"
-                ),
-            },
-            True,
-        )
-
-    args = [
-        "gate",
-        "--policy",
-        str(params["policy"]),
-        "--policy-sha",
-        str(params["policy_sha"]),
-        "--bundle",
-        str(params["bundle"]),
-        "--out",
-        str(params["out"]),
-    ]
-
-    gates = params.get("gates")
-    if isinstance(gates, list) and gates:
-        args.extend(["--gates", ",".join(str(g) for g in gates)])
-    elif isinstance(gates, str) and gates.strip():
-        args.extend(["--gates", gates.strip()])
-
-    _append_opt(args, "--config", params.get("config"))
-    _append_opt(args, "--data-pack", params.get("data_pack"))
-    _append_opt(args, "--timeout-ms", params.get("timeout_ms"))
-    _append_opt(args, "--mem-limit-mb", params.get("mem_limit_mb"))
-    _append_extra_args(args, params.get("extra_args"))
-
-    res = _run_reify(
-        binary,
-        args,
-        timeout_sec=_clamp_timeout(params.get("timeout_sec")),
-        cwd=params.get("cwd"),
-    )
-
-    out_dir = Path(str(params["out"]))
-    receipts: dict[str, Any] = {}
-    if out_dir.is_dir():
-        for name in ("verdict.json", "receipt.json", "gate_report.json", "summary.json"):
-            candidate = out_dir / name
-            if candidate.is_file():
-                try:
-                    receipts[name] = json.loads(candidate.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
-                    receipts[name] = str(candidate)
-    if receipts:
-        res["receipts"] = receipts
-
-    return res, not res["ok"]
-
-
-def handle_reify_sweep(params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    binary = resolve_reify_binary()
-    if not binary:
-        return _missing_binary_response()
-
-    if not params.get("spec") and not params.get("grid") and not params.get("extra_args"):
-        return (
-            {
-                "ok": False,
-                "error": "Provide either `spec` (<sweep_spec.json>) or `grid` (list of `key=min:max:steps`).",
-                "usage": (
-                    "reify sweep [--game <lib.so>] [--assets <scene_manifest.json>] "
-                    "[--spec <sweep_spec.json> | --grid key=min:max:steps ...] "
-                    "[--tier T1|T2|T3] [--path auto|fast|full] [--sheet-out <sheet.png>] [--out <report.json>]"
-                ),
-            },
-            True,
-        )
-
-    args = ["sweep"]
-    _append_opt(args, "--game", params.get("game"))
-    _append_opt(args, "--assets", params.get("assets"))
-    _append_opt(args, "--spec", params.get("spec"))
-
-    grid = params.get("grid")
-    if isinstance(grid, list):
-        for axis in grid:
-            if axis:
-                args.extend(["--grid", str(axis)])
-    elif isinstance(grid, str) and grid.strip():
-        args.extend(["--grid", grid.strip()])
-
-    _append_opt(args, "--tier", params.get("tier"))
-    _append_opt(args, "--path", params.get("path"))
-    _append_opt(args, "--tick", params.get("tick"))
-    _append_opt(args, "--seed", params.get("seed"))
-    _append_opt(args, "--atlas-size", params.get("atlas_size"))
-    _append_opt(args, "--sheet-out", params.get("sheet_out"))
-    _append_opt(args, "--out", params.get("out"))
-    _append_opt(args, "--timing-out", params.get("timing_out"))
-    _append_flag(args, "--reverse", params.get("reverse"))
-    _append_flag(args, "--no-labels", params.get("no_labels"))
-    _append_flag(args, "--validate", params.get("validate"))
-    _append_extra_args(args, params.get("extra_args"))
-
-    res = _run_reify(
-        binary,
-        args,
-        timeout_sec=_clamp_timeout(params.get("timeout_sec")),
-        cwd=params.get("cwd"),
-    )
-    return res, not res["ok"]
-
-
-def handle_reify_explore(params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    binary = resolve_reify_binary()
-    if not binary:
-        return _missing_binary_response()
-
-    mode = str(params.get("mode", "explore")).strip().lower()
-    if mode not in ("explore", "multiverse"):
-        return (
-            {
-                "ok": False,
-                "error": f"Unsupported mode `{mode}`. Expected `explore` or `multiverse`.",
-            },
-            True,
-        )
-
-    if mode == "explore":
-        if not params.get("game") and not params.get("extra_args"):
-            return (
-                {
-                    "ok": False,
-                    "error": "Missing required parameter `game` (<lib.so>) for mode=`explore`.",
-                    "usage": (
-                        "reify explore --game <lib.so> [--threads <T>] [--max-depth <D>] "
-                        "[--max-states <N>] [--deadlock-horizon <H>] [--out-dir <dir>]"
-                    ),
-                },
-                True,
-            )
-        args = ["explore"]
-        _append_opt(args, "--game", params.get("game"))
-        _append_opt(args, "--threads", params.get("threads"))
-        _append_opt(args, "--max-depth", params.get("max_depth"))
-        _append_opt(args, "--max-states", params.get("max_states"))
-        _append_opt(args, "--deadlock-horizon", params.get("deadlock_horizon"))
-        _append_opt(args, "--actions", params.get("actions"))
-        action_list = params.get("action_list")
-        if isinstance(action_list, list) and action_list:
-            args.extend(["--action-list", ",".join(str(a) for a in action_list)])
-        elif isinstance(action_list, str) and action_list.strip():
-            args.extend(["--action-list", action_list.strip()])
-        _append_flag(args, "--include-noop", params.get("include_noop"))
-        _append_opt(args, "--dedup", params.get("dedup"))
-        _append_opt(args, "--ignore-bytes", params.get("ignore_bytes"))
-        _append_opt(args, "--target-outcome", params.get("target_outcome"))
-        _append_opt(args, "--target-l3", params.get("target_l3"))
-        _append_flag(args, "--stop-on-invariant", params.get("stop_on_invariant"))
-        _append_flag(args, "--stop-on-target", params.get("stop_on_target"))
-        _append_opt(args, "--out-dir", params.get("out_dir"))
-        _append_opt(args, "--out", params.get("out"))
-        _append_extra_args(args, params.get("extra_args"))
-    else:
-        args = ["multiverse"]
-        _append_opt(args, "--spec", params.get("spec"))
-        _append_opt(args, "--batch-bin", params.get("batch_bin"))
-        _append_flag(args, "--synthetic-bench", params.get("synthetic_bench"))
-        _append_opt(args, "--variants", params.get("variants"))
-        _append_opt(args, "--universes", params.get("universes"))
-        _append_opt(args, "--ticks", params.get("ticks"))
-        _append_opt(args, "--threads", params.get("threads"))
-        _append_opt(args, "--backend", params.get("backend"))
-        _append_opt(args, "--seed", params.get("seed"))
-        _append_flag(args, "--full-variants", params.get("full_variants"))
-        _append_opt(args, "--out", params.get("out"))
-        _append_extra_args(args, params.get("extra_args"))
-
-    res = _run_reify(
-        binary,
-        args,
-        timeout_sec=_clamp_timeout(params.get("timeout_sec")),
-        cwd=params.get("cwd"),
-    )
-    return res, not res["ok"]
-
-
-DIAGNOSE_COMMANDS = (
-    "why-invisible",
-    "why-silent",
-    "why-ignored",
-    "diff",
-    "prove",
-    "deadline",
-    "obligations",
-    "query-causal",
-    "scan",
-)
+TOOL_DEFINITIONS: list[dict[str, Any]] = [_make_tool_definition(spec) for spec in COMMAND_SPECS]
+SPEC_BY_SUBCMD: dict[str, dict[str, Any]] = {spec["subcmd"]: spec for spec in COMMAND_SPECS}
+TOOL_HANDLERS: dict[str, Any] = {spec["tool"]: _make_handler(spec) for spec in COMMAND_SPECS}
 
 
 def handle_reify_diagnose(params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    binary = resolve_reify_binary()
-    if not binary:
-        return _missing_binary_response()
-
     subcmd = str(params.get("command", "")).strip()
-    if subcmd not in DIAGNOSE_COMMANDS:
+    spec = SPEC_BY_SUBCMD.get(subcmd)
+    if spec is None:
         return (
             {
                 "ok": False,
-                "error": (
-                    f"Unsupported diagnose command `{subcmd}`. "
-                    f"Allowed commands: {', '.join(DIAGNOSE_COMMANDS)}"
-                ),
+                "error": f"Unsupported diagnose command `{subcmd}`. Use one of the 29 direct `reify_*` tools.",
             },
             True,
         )
-
-    args = [subcmd]
-
-    if subcmd == "why-invisible":
-        _append_opt(args, "--game", params.get("game"))
-        _append_opt(args, "--target", params.get("target"))
-        _append_opt(args, "--assets", params.get("assets"))
-        _append_opt(args, "--tier", params.get("tier"))
-        _append_opt(args, "--tick", params.get("tick"))
-        _append_opt(args, "--seed", params.get("seed"))
-        _append_opt(args, "--tape", params.get("tape"))
-        _append_opt(args, "--width", params.get("width"))
-        _append_opt(args, "--height", params.get("height"))
-        _append_opt(args, "--max-instances", params.get("max_instances"))
-        _append_opt(args, "--out", params.get("out"))
-        _append_flag(args, "--validate", params.get("validate"))
-    elif subcmd == "why-silent":
-        _append_opt(args, "--game", params.get("game"))
-        _append_opt(args, "--tape", params.get("tape"))
-        _append_opt(args, "--tick", params.get("tick"))
-        _append_opt(args, "--cause-event-id", params.get("cause_event_id"))
-        _append_opt(args, "--cue-id", params.get("cue_id"))
-        _append_opt(args, "--sfx-gain", params.get("sfx_gain"))
-        _append_opt(args, "--master-gain", params.get("master_gain"))
-        _append_opt(args, "--cull-radius", params.get("cull_radius"))
-        _append_opt(args, "--listener", params.get("listener"))
-        _append_opt(args, "--ring-capacity", params.get("ring_capacity"))
-        _append_flag(args, "--no-drain-ring", params.get("no_drain_ring"))
-    elif subcmd == "why-ignored":
-        _append_opt(args, "--game", params.get("game"))
-        _append_opt(args, "--tape", params.get("tape"))
-        _append_opt(args, "--tick", params.get("tick"))
-        _append_opt(args, "--command-id", params.get("command_id"))
-        _append_opt(args, "--key", params.get("key"))
-        _append_opt(args, "--mouse", params.get("mouse"))
-        _append_opt(args, "--speed", params.get("speed"))
-        _append_flag(args, "--unfocused", params.get("unfocused"))
-        _append_flag(args, "--ime-active", params.get("ime_active"))
-        _append_opt(args, "--ui-rect", params.get("ui_rect"))
-        _append_flag(args, "--ui-focused", params.get("ui_focused"))
-    elif subcmd == "diff":
-        _append_opt(args, "--before", params.get("before"))
-        _append_opt(args, "--after", params.get("after"))
-        _append_opt(args, "--game", params.get("game"))
-        _append_opt(args, "--tape", params.get("tape"))
-        _append_opt(args, "--tape-a", params.get("tape_a"))
-        _append_opt(args, "--tape-b", params.get("tape_b"))
-        _append_opt(args, "--ticks", params.get("ticks"))
-        _append_opt(args, "--seed", params.get("seed"))
-        _append_opt(args, "--speed", params.get("speed"))
-        _append_opt(args, "--config", params.get("config"))
-        _append_opt(args, "--data-pack", params.get("data_pack"))
-        _append_opt(args, "--before-frame", params.get("before_frame"))
-        _append_opt(args, "--after-frame", params.get("after_frame"))
-        _append_opt(args, "--render-tick", params.get("render_tick"))
-        _append_opt(args, "--out", params.get("out"))
-        _append_flag(args, "--fail-on-diff", params.get("fail_on_diff"))
-    elif subcmd == "prove":
-        _append_opt(args, "--model", params.get("model"))
-        _append_opt(args, "--spec", params.get("spec"))
-        _append_opt(args, "--max-boxes", params.get("max_boxes"))
-        _append_opt(args, "--domain", params.get("domain"))
-        _append_opt(args, "--out", params.get("out"))
-    elif subcmd == "deadline":
-        _append_opt(args, "--spec", params.get("spec"))
-        _append_opt(args, "--game", params.get("game"))
-        _append_opt(args, "--tape-a", params.get("tape_a"))
-        _append_opt(args, "--tape-b", params.get("tape_b"))
-        _append_opt(args, "--branch-tick", params.get("branch_tick"))
-        _append_opt(args, "--alt-action", params.get("alt_action"))
-        _append_opt(args, "--ticks", params.get("ticks"))
-        _append_opt(args, "--seed", params.get("seed"))
-        _append_opt(args, "--out", params.get("out"))
-    elif subcmd == "obligations":
-        _append_opt(args, "--spec", params.get("spec"))
-        _append_opt(args, "--game", params.get("game"))
-        _append_opt(args, "--old-game", params.get("old_game"))
-        _append_opt(args, "--history-a", params.get("history_a"))
-        _append_opt(args, "--history-b", params.get("history_b"))
-        policy_tapes = params.get("policy_tapes")
-        if isinstance(policy_tapes, list):
-            for tape in policy_tapes:
-                if tape:
-                    args.extend(["--policy-tape", str(tape)])
-        elif isinstance(policy_tapes, str) and policy_tapes.strip():
-            args.extend(["--policy-tape", policy_tapes.strip()])
-        _append_opt(args, "--policy-tape", params.get("policy_tape"))
-        _append_opt(args, "--pair-id", params.get("pair_id"))
-        _append_opt(args, "--keep-ticks", params.get("keep_ticks"))
-        _append_opt(args, "--out", params.get("out"))
-    elif subcmd == "query-causal":
-        _append_opt(args, "--ledger", params.get("ledger"))
-        _append_opt(args, "--input", params.get("input"))
-        _append_flag(args, "--demo-multiverse", params.get("demo_multiverse"))
-        _append_opt(args, "--universes", params.get("universes"))
-        _append_opt(args, "--ticks", params.get("ticks"))
-        _append_opt(args, "--seed", params.get("seed"))
-        _append_opt(args, "--onset", params.get("onset"))
-        _append_opt(args, "--within-ticks", params.get("within_ticks"))
-        _append_opt(args, "--target", params.get("target"))
-        _append_opt(args, "--onset-mode", params.get("onset_mode"))
-        _append_opt(args, "--window", params.get("window"))
-        _append_opt(args, "--target-col", params.get("target_col"))
-        _append_flag(args, "--negate-target", params.get("negate_target"))
-        _append_opt(args, "--ref-universe", params.get("ref_universe"))
-        _append_opt(args, "--max-hits", params.get("max_hits"))
-        _append_opt(args, "--write-ledger", params.get("write_ledger"))
-        _append_opt(args, "--out", params.get("out"))
-    elif subcmd == "scan":
-        _append_opt(args, "--game", params.get("game"))
-        _append_opt(args, "--tape", params.get("tape"))
-        _append_opt(args, "--ticks", params.get("ticks"))
-        _append_opt(args, "--seed", params.get("seed"))
-        _append_opt(args, "--assets", params.get("assets"))
-        _append_opt(args, "--top-k", params.get("top_k"))
-        _append_opt(args, "--gpu-stride", params.get("gpu_stride"))
-        _append_opt(args, "--gpu-ticks", params.get("gpu_ticks"))
-        _append_opt(args, "--max-gpu-bursts", params.get("max_gpu_bursts"))
-        _append_flag(args, "--no-gpu", params.get("no_gpu"))
-        _append_flag(args, "--no-audio", params.get("no_audio"))
-        _append_flag(args, "--validate", params.get("validate"))
-        _append_opt(args, "--emit-strip", params.get("emit_strip"))
-        _append_opt(args, "--sheet-out", params.get("sheet_out"))
-        _append_opt(args, "--out", params.get("out"))
-
-    _append_extra_args(args, params.get("extra_args"))
-
-    res = _run_reify(
-        binary,
-        args,
-        timeout_sec=_clamp_timeout(params.get("timeout_sec")),
-        cwd=params.get("cwd"),
-    )
-    return res, not res["ok"]
+    forwarded = {k: v for k, v in params.items() if k != "command"}
+    return TOOL_HANDLERS[spec["tool"]](forwarded)
 
 
-TOOL_DEFINITIONS: list[dict[str, Any]] = [
-    {
-        "name": "reify_status",
-        "description": (
-            "Report installed Reify CLI version, ABI v3 & Scene ABI layout hashes, "
-            "resolved binary path, and all available CLI subcommands."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "include_abi": {
-                    "type": "boolean",
-                    "description": "Include full `reify abi` struct offset layout JSON.",
-                    "default": False,
-                },
-                "include_modules": {
-                    "type": "boolean",
-                    "description": "Include `reify modules` SDK module DAG and capability JSON.",
-                    "default": False,
-                },
-                "timeout_sec": {
-                    "type": "number",
-                    "description": "Subprocess timeout in seconds (1-600, default 60).",
-                },
-            },
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "reify_gate",
-        "description": (
-            "Run fail-closed binary verification (`reify gate`) against a policy and bundle, "
-            "returning structured pass/fail verdict and any emitted JSON receipts."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "required": ["policy", "policy_sha", "bundle", "out"],
-            "properties": {
-                "policy": {"type": "string", "description": "Path to policy JSON file."},
-                "policy_sha": {"type": "string", "description": "Expected SHA-256 hex digest of policy."},
-                "bundle": {"type": "string", "description": "Path to bundle JSON file."},
-                "out": {"type": "string", "description": "Fresh output directory for gate receipts."},
-                "gates": {
-                    "oneOf": [
-                        {"type": "string"},
-                        {"type": "array", "items": {"type": "string"}},
-                    ],
-                    "description": "Subset of gates to evaluate (e.g. 'G1,G2' or ['G1', 'G2']).",
-                },
-                "config": {"type": "string", "description": "Optional game config file."},
-                "data_pack": {"type": "string", "description": "Optional data pack file."},
-                "timeout_ms": {"type": "integer", "description": "Per-gate sandbox timeout in ms."},
-                "mem_limit_mb": {"type": "integer", "description": "Sandbox memory limit in MiB."},
-                "extra_args": {"type": "array", "items": {"type": "string"}},
-                "cwd": {"type": "string"},
-                "timeout_sec": {"type": "number"},
-            },
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "reify_sweep",
-        "description": (
-            "Run single-pass parallel parameter or camera candidate sweep (`reify sweep`) "
-            "using a sweep spec JSON or `--grid key=min:max:steps` axes."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "game": {"type": "string", "description": "Path to compiled ABI v3 game plugin (.so/.dylib)."},
-                "assets": {"type": "string", "description": "Path to scene_manifest.json."},
-                "spec": {"type": "string", "description": "Path to sweep_spec.json."},
-                "grid": {
-                    "oneOf": [
-                        {"type": "string"},
-                        {"type": "array", "items": {"type": "string"}},
-                    ],
-                    "description": "Grid axes in `key=min:max:steps` format.",
-                },
-                "tier": {"type": "string", "enum": ["T1", "T2", "T3"]},
-                "path": {"type": "string", "enum": ["auto", "fast", "full"]},
-                "tick": {"type": "integer"},
-                "seed": {"type": "integer"},
-                "atlas_size": {"type": "integer"},
-                "sheet_out": {"type": "string", "description": "Output PNG atlas path."},
-                "out": {"type": "string", "description": "Output report JSON path."},
-                "timing_out": {"type": "string", "description": "Output timing JSON path."},
-                "reverse": {"type": "boolean"},
-                "no_labels": {"type": "boolean"},
-                "validate": {"type": "boolean"},
-                "extra_args": {"type": "array", "items": {"type": "string"}},
-                "cwd": {"type": "string"},
-                "timeout_sec": {"type": "number"},
-            },
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "reify_explore",
-        "description": (
-            "Run CoW+Merkle deterministic BFS reachability & softlock verification (`mode='explore'`, "
-            "`reify explore`) or N-variant x M-universe JIT wavefront execution (`mode='multiverse'`, "
-            "`reify multiverse`)."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "mode": {
-                    "type": "string",
-                    "enum": ["explore", "multiverse"],
-                    "default": "explore",
-                    "description": "`explore` for CoW BFS reachability/softlock, `multiverse` for ae::jit parallel universes.",
-                },
-                "game": {"type": "string", "description": "Path to game plugin (.so/.dylib) for `explore` mode."},
-                "threads": {"type": "integer"},
-                "max_depth": {"type": "integer"},
-                "max_states": {"type": "integer"},
-                "deadlock_horizon": {"type": "integer"},
-                "actions": {"type": "integer"},
-                "action_list": {
-                    "oneOf": [
-                        {"type": "string"},
-                        {"type": "array", "items": {"type": "integer"}},
-                    ]
-                },
-                "include_noop": {"type": "boolean"},
-                "dedup": {
-                    "type": "string",
-                    "enum": ["cow_merkle", "entity_quantized", "summary_hash64"],
-                },
-                "ignore_bytes": {"type": "string", "description": "Byte ranges to ignore during dedup (e.g. '0:8')."},
-                "target_outcome": {"type": "integer"},
-                "target_l3": {"type": "string"},
-                "stop_on_invariant": {"type": "boolean"},
-                "stop_on_target": {"type": "boolean"},
-                "out_dir": {"type": "string"},
-                "out": {"type": "string"},
-                "spec": {"type": "string", "description": "Spec JSON for `multiverse` mode."},
-                "batch_bin": {"type": "string", "description": "Binary batch (.rfmb) for `multiverse` mode."},
-                "synthetic_bench": {"type": "boolean", "description": "Run built-in synthetic benchmark in `multiverse` mode."},
-                "variants": {"type": "integer"},
-                "universes": {"type": "integer"},
-                "ticks": {"type": "integer"},
-                "backend": {
-                    "type": "string",
-                    "enum": ["auto", "wavefront", "scalar", "interpreter", "portable_simd"],
-                },
-                "seed": {"type": "integer"},
-                "full_variants": {"type": "boolean"},
-                "extra_args": {"type": "array", "items": {"type": "string"}},
-                "cwd": {"type": "string"},
-                "timeout_sec": {"type": "number"},
-            },
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "reify_diagnose",
-        "description": (
-            "Run deterministic reverse-causal diagnostics, formal verification, and spacetime ledger queries: "
-            "`why-invisible`, `why-silent`, `why-ignored`, `diff`, `prove`, `deadline`, `obligations`, "
-            "`query-causal`, or `scan`."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "required": ["command"],
-            "properties": {
-                "command": {
-                    "type": "string",
-                    "enum": list(DIAGNOSE_COMMANDS),
-                    "description": "Exact Reify diagnostic/verification subcommand to execute.",
-                },
-                "game": {"type": "string"},
-                "before": {"type": "string"},
-                "after": {"type": "string"},
-                "old_game": {"type": "string"},
-                "target": {"type": "string", "description": "Target entity/draw/ui for why-invisible, or predicate for query-causal."},
-                "assets": {"type": "string"},
-                "tier": {"type": "string", "enum": ["T1", "T2", "T3"]},
-                "tick": {"type": "integer"},
-                "ticks": {"type": "integer"},
-                "seed": {"type": "integer"},
-                "tape": {"type": "string"},
-                "tape_a": {"type": "string"},
-                "tape_b": {"type": "string"},
-                "history_a": {"type": "string"},
-                "history_b": {"type": "string"},
-                "policy_tape": {"type": "string"},
-                "policy_tapes": {"type": "array", "items": {"type": "string"}},
-                "width": {"type": "integer"},
-                "height": {"type": "integer"},
-                "max_instances": {"type": "integer"},
-                "validate": {"type": "boolean"},
-                "cause_event_id": {"type": "integer"},
-                "cue_id": {"type": "integer"},
-                "sfx_gain": {"type": "number"},
-                "master_gain": {"type": "number"},
-                "cull_radius": {"type": "number"},
-                "listener": {"type": "string"},
-                "ring_capacity": {"type": "integer"},
-                "no_drain_ring": {"type": "boolean"},
-                "command_id": {"type": "integer"},
-                "key": {"type": "string"},
-                "mouse": {"type": "string"},
-                "speed": {"type": "string"},
-                "unfocused": {"type": "boolean"},
-                "ime_active": {"type": "boolean"},
-                "ui_rect": {"type": "string"},
-                "ui_focused": {"type": "boolean"},
-                "config": {"type": "string"},
-                "data_pack": {"type": "string"},
-                "before_frame": {"type": "string"},
-                "after_frame": {"type": "string"},
-                "render_tick": {"type": "integer"},
-                "fail_on_diff": {"type": "boolean"},
-                "model": {
-                    "type": "string",
-                    "enum": [
-                        "jump_landing_safe",
-                        "jump_landing_corner_defect",
-                        "projectile_clearance",
-                        "spring_damper_stability",
-                    ],
-                },
-                "spec": {"type": "string"},
-                "max_boxes": {"type": "integer"},
-                "domain": {"type": "string"},
-                "branch_tick": {"type": "integer"},
-                "alt_action": {"type": "integer"},
-                "pair_id": {"type": "string"},
-                "keep_ticks": {"type": "integer"},
-                "ledger": {"type": "string"},
-                "input": {"type": "string"},
-                "demo_multiverse": {"type": "boolean"},
-                "universes": {"type": "integer"},
-                "onset": {"type": "string"},
-                "within_ticks": {"type": "integer"},
-                "onset_mode": {"type": "string", "enum": ["edge", "all"]},
-                "window": {"type": "integer"},
-                "target_col": {"type": "string"},
-                "negate_target": {"type": "boolean"},
-                "ref_universe": {"type": "integer"},
-                "max_hits": {"type": "integer"},
-                "write_ledger": {"type": "string"},
-                "top_k": {"type": "integer"},
-                "gpu_stride": {"type": "integer"},
-                "gpu_ticks": {"type": "string"},
-                "max_gpu_bursts": {"type": "integer"},
-                "no_gpu": {"type": "boolean"},
-                "no_audio": {"type": "boolean"},
-                "emit_strip": {"type": "string"},
-                "sheet_out": {"type": "string"},
-                "out": {"type": "string"},
-                "extra_args": {"type": "array", "items": {"type": "string"}},
-                "cwd": {"type": "string"},
-                "timeout_sec": {"type": "number"},
-            },
-            "additionalProperties": False,
-        },
-    },
-]
-
-TOOL_HANDLERS = {
+# Legacy aliases remain callable for older clients while tools/list exposes the exact 29 CLI tools.
+LEGACY_TOOL_HANDLERS: dict[str, Any] = {
     "reify_status": handle_reify_status,
-    "reify_gate": handle_reify_gate,
-    "reify_sweep": handle_reify_sweep,
-    "reify_explore": handle_reify_explore,
     "reify_diagnose": handle_reify_diagnose,
 }
 
@@ -907,12 +1049,15 @@ def dispatch_request(msg: dict[str, Any]) -> dict[str, Any] | None:
     if method == "tools/call":
         tool_name = params.get("name")
         arguments = params.get("arguments") or {}
-        if not isinstance(tool_name, str) or tool_name not in TOOL_HANDLERS:
+        handler = TOOL_HANDLERS.get(tool_name) if isinstance(tool_name, str) else None
+        if handler is None and isinstance(tool_name, str):
+            handler = LEGACY_TOOL_HANDLERS.get(tool_name)
+        if handler is None:
             return _jsonrpc_error(req_id, -32602, f"Unknown tool: {tool_name}")
         if not isinstance(arguments, dict):
             return _jsonrpc_error(req_id, -32602, "Tool arguments must be an object")
 
-        payload, is_error = TOOL_HANDLERS[tool_name](arguments)
+        payload, is_error = handler(arguments)
         return _jsonrpc_result(
             req_id,
             {
