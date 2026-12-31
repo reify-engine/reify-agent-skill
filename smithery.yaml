@@ -7,7 +7,7 @@ startCommand:
     properties:
       reifyBin:
         type: string
-        description: "Optional absolute path to the native reify v0.3.0 CLI binary if not already on PATH (install via `brew install reify-engine/tap/reify`)."
+        description: "Optional absolute path to the native reify v0.3.2 CLI binary if not already on PATH (install via `brew install reify-engine/tap/reify`)."
       reifyFontPath:
         type: string
         description: "Optional path to a UTF-8 .ttf font file for non-ASCII HUD glyphs during reify play or reify inspect."

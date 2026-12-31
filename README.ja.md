@@ -1,4 +1,4 @@
-# Reify v0.3.0 エージェントスキル & ワンプロンプト 3D チャレンジ
+# Reify v0.3.2 エージェントスキル & ワンプロンプト 3D チャレンジ
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 

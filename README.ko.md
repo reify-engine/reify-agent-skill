@@ -1,4 +1,4 @@
-# Reify v0.3.0 에이전트 스킬 & 원프롬프트 3D 챌린지
+# Reify v0.3.2 에이전트 스킬 & 원프롬프트 3D 챌린지
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 

@@ -1,9 +1,9 @@
 ---
 name: reify
-description: "Build, simulate, debug, and verify deterministic 3D C++23 games with Reify v0.3.0 CLI, 29 MCP tools, frozen ABI v3, 18 CMake modules, and native Metal or Vulkan causal diagnostics."
+description: "Build, simulate, debug, and verify deterministic 3D C++23 games with Reify v0.3.2 CLI, 29 MCP tools, frozen ABI v3, 18 CMake modules, and native Metal or Vulkan causal diagnostics."
 ---
 
-# Reify v0.3.0 — AI Agent Game Development Skill (Claude Code)
+# Reify v0.3.2 — AI Agent Game Development Skill (Claude Code)
 
 Use this skill whenever the user asks to create, edit, debug, or verify a 3D game, physics simulation, procedural scene, or deterministic interactive prototype with **Reify** (`https://github.com/reify-engine/reify`, `Apache-2.0 OR MIT`).
 
@@ -17,7 +17,7 @@ if ! command -v reify >/dev/null 2>&1; then
     brew install reify-engine/tap/reify
   else
     curl -fsSL https://reify-engine.dev/install.sh -o /tmp/reify-install.sh
-    sh /tmp/reify-install.sh --version v0.3.0
+    sh /tmp/reify-install.sh --version v0.3.2
     export PATH="$HOME/.local/bin:$PATH"
   fi
 fi
@@ -85,7 +85,7 @@ Violating any of these causes ABI refusal, audio desync, snapshot corruption, or
 5. **Coordinate, Unit & Dual Colour Contracts**:
    - Right-handed, `+Y` up, camera forward `-Z`, quaternions `xyzw`. Draw calls in metres; `extract_entities` in integer micrometres (`ae_meters_to_um_i64`). Column-major 4x4 matrices (translation at `12, 13, 14`).
    - Draw calls (`AeFrame2DRectV3`, `AeFrame2DTextV3`) use **`0xAABBGGRR`**; `AeHudSlotV2` (WCAG contrast gate) uses **`0xRRGGBBAA`** (convert via `ae_hud_rgba_to_argb()`).
-6. **Canonical v0.3.0 Default `AeActionMap` (`reify play` & `reify why-ignored`)**:
+6. **Canonical v0.3.2 Default `AeActionMap` (`reify play` & `reify why-ignored`)**:
    - Movement: `A`/`Left`/`PadLeftSide` -> `1 (-1,0)`, `D`/`Right`/`PadRightSide` -> `2 (1,0)`, `W`/`Up`/`PadUp` -> `1 (0,1)`, `S`/`Down`/`PadDown` -> `2 (0,-1)`.
    - Buttons: `Space`/`PadSouth` -> `7`, `Enter`/`PadStart` -> `8`, `Escape`/`PadEast` -> `9`, `E`/`PadRightShoulder` -> `4`, `Q`/`PadLeftShoulder` -> `6`, `Shift`/`RShift` -> `14`, `Tab`/`PadBack` -> `15`, `R`/`PadNorth` -> `16`, `1`/`PadWest` -> `1`, `2` -> `2`, `3` -> `3`.
    - Mouse & Gamepad: Mouse L/R/M -> `10`/`11`/`12`, move -> `13`, wheel -> `17` (`--relative-mouse` for mouse capture), Gamepad axes (`source=2`, ×1000) `PadLeft`/`PadRight`/`PadLeftTrigger`/`PadRightTrigger` -> `18`/`19`/`20`/`21`, committed text -> `5`.

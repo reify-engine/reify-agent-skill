@@ -1,6 +1,6 @@
-# AGENTS.md — Reify v0.3.0 Agent Guidelines (Codex CLI / OpenCode / Windsurf / Antigravity)
+# AGENTS.md — Reify v0.3.2 Agent Guidelines (Codex CLI / OpenCode / Windsurf / Antigravity)
 
-This repository/workspace builds deterministic C++23 3D games with **Reify v0.3.0** (`https://github.com/reify-engine/reify`, `Apache-2.0 OR MIT`, docs at `https://reify-engine.dev/docs/`).
+This repository/workspace builds deterministic C++23 3D games with **Reify v0.3.2** (`https://github.com/reify-engine/reify`, `Apache-2.0 OR MIT`, docs at `https://reify-engine.dev/docs/`).
 
 ## Bootstrap & Source of Truth
 1. Ensure `reify` is on `PATH`. If not installed:
@@ -38,7 +38,7 @@ python3 ./my_game/verify.py
 3. **0-Based `pre_step_tick` in `ae_clock_event_sample`**: 60 Hz ticks, 48 kHz audio (800 samples/tick). `s.tick` increments during `step_v3` (input tick `T` -> summary tick `T + 1`, `cause_event_id = ((T + 1) << 32) | command_id`). Pass 0-based `pre_step_tick` (`s.tick - 1` after increment) to `ae_clock_event_sample(&s.clock, pre_step_tick, 0u)`, NOT post-step `s.tick`. Attach cause via `ae_frame_instance_3d_set_cause()`.
 4. **Universal Zero-Bundled-Font Policy**: Installed SDKs ship **0** `.ttf` files. Built-in ASCII fallback works automatically; pass `--font <path.ttf>`, `scene_manifest.json` (`font.path`), or `$REIFY_FONT_PATH` for non-ASCII UTF-8 scripts.
 5. **Coordinates & Colour Packing**: Right-handed, `+Y` up, `-Z` camera forward, `xyzw` quaternions. Draw in metres; `extract_entities` in integer micrometres (`ae_meters_to_um_i64`). Column-major 4x4 matrices (translation at `12, 13, 14`). Draw calls use `0xAABBGGRR`; `AeHudSlotV2` uses `0xRRGGBBAA` (`ae_hud_rgba_to_argb()`).
-6. **Canonical v0.3.0 `AeActionMap`**: `A`/`Left`=`1 (-1,0)`, `D`/`Right`=`2 (1,0)`, `W`/`Up`=`1 (0,1)`, `S`/`Down`=`2 (0,-1)`, `Space`/`PadSouth`=`7`, `Enter`/`PadStart`=`8`, `Escape`/`PadEast`=`9`, `E`=`4`, `Q`=`6`, `Shift`/`RShift`=`14`, `Tab`=`15`, `R`=`16`, `1`/`2`/`3`=`1`/`2`/`3`, mouse=`10`/`11`/`12`, move=`13`, wheel=`17`, gamepad axes=`18..21`, text=`5`, `--relative-mouse` for mouse capture.
+6. **Canonical v0.3.2 `AeActionMap`**: `A`/`Left`=`1 (-1,0)`, `D`/`Right`=`2 (1,0)`, `W`/`Up`=`1 (0,1)`, `S`/`Down`=`2 (0,-1)`, `Space`/`PadSouth`=`7`, `Enter`/`PadStart`=`8`, `Escape`/`PadEast`=`9`, `E`=`4`, `Q`=`6`, `Shift`/`RShift`=`14`, `Tab`=`15`, `R`=`16`, `1`/`2`/`3`=`1`/`2`/`3`, mouse=`10`/`11`/`12`, move=`13`, wheel=`17`, gamepad axes=`18..21`, text=`5`, `--relative-mouse` for mouse capture.
 7. **CLI Rules & Causal JSON Debugging (29 Subcommands · 29 MCP Tools)**: Always `--flag value` (never `--flag=value`). Exit `0` = ran/accepted; Exit `1` = build/game/manifest/gate rejected; Exit `2` = bad flag/file/ABI/env. Diagnostic commands exit `0` on findings — inspect JSON:
    - Visual (Linux Vulkan 6-ch + **macOS Metal 4-ch**): `reify inspect --pixel 640,360`, `reify why-invisible`, `reify vision-sheet`
    - Audio/Input/Diff: `reify why-silent`, `reify why-ignored`, `reify diff`, `reify fork-patch`

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""End-to-end MCP stdio JSON-RPC 2.0 test suite for reify_mcp_server.py (v0.3.0).
+"""End-to-end MCP stdio JSON-RPC 2.0 test suite for reify_mcp_server.py (v0.3.2).
 
 Zero external dependencies. Tests initialize, notifications/initialized, ping,
 tools/list (all 29 1:1 CLI subcommand tools), receipt collection (`report.json` +
 `receipt.sha256`), flag forwarding (`--config`, `--seed`, `--font`, `--relative-mouse`),
-missing-binary guidance, and live tools/call against a real `reify` v0.3.0 CLI binary.
+missing-binary guidance, and live tools/call against a real `reify` v0.3.2 CLI binary.
 """
 
 from __future__ import annotations
@@ -95,7 +95,7 @@ def test_unit_receipt_collector_and_flag_wiring() -> None:
         assert receipts["report.json"]["promotion_authorized"] is True
         assert receipts["receipt.sha256"].endswith("  report.json")
 
-    # 2. Verify v0.3.0 CLI flag forwarding across why-ignored, scan, explore, play, inspect
+    # 2. Verify v0.3.2 CLI flag forwarding across why-ignored, scan, explore, play, inspect
     args, err = srv._build_args_from_spec(
         srv.SPEC_BY_SUBCMD["why-ignored"],
         {"game": "g.so", "config": "cfg.json", "seed": 7, "key": "Shift"},
@@ -139,7 +139,7 @@ def test_missing_binary_guidance() -> None:
             },
         )
         assert init["result"]["protocolVersion"] == "2024-11-05"
-        assert init["result"]["serverInfo"]["version"] == "0.3.0"
+        assert init["result"]["serverInfo"]["version"] == "0.3.2"
         resp = client.request("tools/call", {"name": "reify_abi", "arguments": {}})
         payload, is_error = _parse_tool_payload(resp)
         assert is_error is True
@@ -159,12 +159,12 @@ def test_live_reify_cli() -> None:
             {
                 "protocolVersion": "2025-03-26",
                 "capabilities": {},
-                "clientInfo": {"name": "reify-e2e-test", "version": "0.3.0"},
+                "clientInfo": {"name": "reify-e2e-test", "version": "0.3.2"},
             },
         )
         assert init["result"]["protocolVersion"] == "2025-03-26"
         assert init["result"]["serverInfo"]["name"] == "reify-mcp"
-        assert init["result"]["serverInfo"]["version"] == "0.3.0"
+        assert init["result"]["serverInfo"]["version"] == "0.3.2"
 
         # 2. notifications/initialized (must emit no response)
         client.notify("notifications/initialized")
@@ -183,7 +183,7 @@ def test_live_reify_cli() -> None:
         status, is_err = _parse_tool_payload(status_resp)
         assert is_err is False, f"reify_status failed: {status}"
         assert status["ok"] is True
-        assert status["version"] == "0.3.0"
+        assert status["version"] == "0.3.2"
         assert status["abi_v3_layout_hash"] == "0x2aef63a7477ad85e"
         assert status["command_count"] == 29
         expected_tools = sorted("reify_" + c["name"].replace("-", "_") for c in status["commands"])
@@ -301,7 +301,7 @@ def main() -> int:
     test_unit_receipt_collector_and_flag_wiring()
     test_live_reify_cli()
     test_missing_binary_guidance()
-    print("ALL reify-mcp v0.3.0 stdio e2e tests PASSED (29/29 CLI tools verified, 0 errors)")
+    print("ALL reify-mcp v0.3.2 stdio e2e tests PASSED (29/29 CLI tools verified, 0 errors)")
     return 0
 
 

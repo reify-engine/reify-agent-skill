@@ -5,11 +5,11 @@
 
 <p align="center">
   <a href="https://reify-engine.dev/play/">
-    <img src="media/reify_hero_loop_7s.webp" alt="Reify v0.3.0 — 0-byte external asset physics collapse, 4-way CoW parallel universe fork, and 32-bit Entity ID causal X-ray" width="100%">
+    <img src="media/reify_hero_loop_7s.webp" alt="Reify v0.3.2 — 0-byte external asset physics collapse, 4-way CoW parallel universe fork, and 32-bit Entity ID causal X-ray" width="100%">
   </a>
 </p>
 
-<h1 align="center">Reify Agent Skill Pack &amp; 29-Tool MCP Adapter (v0.3.0)</h1>
+<h1 align="center">Reify Agent Skill Pack &amp; 29-Tool MCP Adapter (v0.3.2)</h1>
 
 <p align="center">
   <strong>Turn Claude Code, Codex, Cursor, or Antigravity into a deterministic C++23 3D game builder — 0% human GUI, 0 extra API keys.</strong><br>
@@ -33,7 +33,7 @@
 ## 1. Install in 2 Commands (`macOS Apple Silicon` &amp; `Linux x86_64`)
 
 ```sh
-# 1) Install Reify v0.3.0 CLI & relocatable C++23 SDK
+# 1) Install Reify v0.3.2 CLI & relocatable C++23 SDK
 brew install reify-engine/tap/reify
 # (or without Homebrew: curl -fsSL https://reify-engine.dev/install.sh | sh)
 
@@ -52,7 +52,7 @@ npx skills add reify-engine/reify-agent-skill
 
 ## 2. Optional 29-Tool MCP Stdio Server (`reify-mcp`)
 
-Exposes all **29 `reify` v0.3.0 CLI commands 1:1** (`new-game`, `build`, `run`, `play`, `inspect`, `why-invisible`, `why-silent`, `why-ignored`, `explore`, `diff`, `fuzz`, `gate`, etc.) with zero external Python dependencies (`stdlib` only, `shell=False`):
+Exposes all **29 `reify` v0.3.2 CLI commands 1:1** (`new-game`, `build`, `run`, `play`, `inspect`, `why-invisible`, `why-silent`, `why-ignored`, `explore`, `diff`, `fuzz`, `gate`, etc.) with zero external Python dependencies (`stdlib` only, `shell=False`):
 
 ```json
 {
@@ -75,7 +75,7 @@ Canonical source also lives in [`reify-engine/reify/adapters/mcp/`](https://gith
 Paste directly into **Claude Code, Codex, Cursor, or Antigravity**:
 
 ```text
-Install Reify v0.3.0 if missing (`brew install reify-engine/tap/reify` or `curl -fsSL https://reify-engine.dev/install.sh | sh`) and fetch `https://reify-engine.dev/llms-full.txt` so you follow ABI v3 (208B, 0x2aef63a7477ad85e) and CLI flags exactly.
+Install Reify v0.3.2 if missing (`brew install reify-engine/tap/reify` or `curl -fsSL https://reify-engine.dev/install.sh | sh`) and fetch `https://reify-engine.dev/llms-full.txt` so you follow ABI v3 (208B, 0x2aef63a7477ad85e) and CLI flags exactly.
 
 Create `./domino_arena` via `reify new-game --name domino_arena --out ./domino_arena --modules 'core;sim;ui;audio'` and build a zero-external-asset 3D Resonance Domino & Pendulum Arena:
 - 24 procedural monolith dominoes around a central swinging pendulum on a lit arena floor (0 external files).

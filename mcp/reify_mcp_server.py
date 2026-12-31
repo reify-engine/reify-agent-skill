@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Optional external MCP (Model Context Protocol) stdio adapter for Reify v0.3.0.
+"""Optional external MCP (Model Context Protocol) stdio adapter for Reify v0.3.2.
 
 Zero external Python dependencies (Python 3.10+ stdlib only).
 Invokes the native `reify` CLI binary via subprocess (`shell=False`) and exposes
-all 29 Reify v0.3.0 CLI subcommands 1:1 as MCP tools, leaving the C++23 engine
+all 29 Reify v0.3.2 CLI subcommands 1:1 as MCP tools, leaving the C++23 engine
 core 100% AI-neutral.
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 SERVER_NAME = "reify-mcp"
-SERVER_VERSION = "0.3.0"
+SERVER_VERSION = "0.3.2"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-03-26", "2024-11-05")
 DEFAULT_TIMEOUT_SEC = 60.0
 MIN_TIMEOUT_SEC = 1.0
@@ -199,7 +199,7 @@ def _collect_gate_receipts(out_dir: Path) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Declarative 1:1 specification of all 29 Reify v0.3.0 CLI subcommands
+# Declarative 1:1 specification of all 29 Reify v0.3.2 CLI subcommands
 # Option tuple format: (param_key, cli_flag, kind, schema_dict)
 #   kind in {"opt", "flag", "repeat", "csv", "semi"}
 # ---------------------------------------------------------------------------
@@ -572,6 +572,8 @@ COMMAND_SPECS: list[dict[str, Any]] = [
             ("resume_save", "--resume-save", "opt", _s("string", "Input LSS2 save to resume from.")),
             ("save_out", "--save-out", "opt", _s("string", "Output LSS2 save path.")),
             ("headless_window", "--headless-window", "flag", _s("boolean", "Run with hidden headless window.")),
+            ("quiet_window", "--quiet-window", "flag", _s("boolean", "Run with non-intrusive background OS window (no focus steal).")),
+            ("audio_backend", "--audio-backend", "opt", _s("string", "Audio output backend.", enum=["auto", "headless", "system", "none"])),
             ("relative_mouse", "--relative-mouse", "flag", _s("boolean", "Enable relative mouse capture mode.")),
             ("assets", "--assets", "opt", _s("string", "Scene manifest JSON (`reify.scene_manifest/1`).")),
             ("tier", "--tier", "opt", _s("string", "Renderer tier.", enum=["T1", "T2", "T3"])),

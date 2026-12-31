@@ -1,6 +1,6 @@
-# `reify-mcp` — Optional External MCP Stdio Adapter for Reify v0.3.0
+# `reify-mcp` — Optional External MCP Stdio Adapter for Reify v0.3.2
 
-`reify-mcp` is an **optional, external, zero-dependency Python 3.10+ Model Context Protocol (MCP) stdio adapter** that exposes all **29 `reify` v0.3.0 CLI subcommands** 1:1 to MCP-compatible AI coding agents (Claude Desktop, Claude Code, Cursor, Codex, Windsurf, and others).
+`reify-mcp` is an **optional, external, zero-dependency Python 3.10+ Model Context Protocol (MCP) stdio adapter** that exposes all **29 `reify` v0.3.2 CLI subcommands** 1:1 to MCP-compatible AI coding agents (Claude Desktop, Claude Code, Cursor, Codex, Windsurf, and others).
 
 > **Engine Purity Boundary:** The Reify C++23 engine core (`engine/`) is 100% AI-neutral and contains zero LLM, prompt, or MCP code. `reify-mcp` lives strictly outside the C++ core under `adapters/mcp/` and talks to the compiled `reify` binary exclusively over subprocess invocations (`shell=False`) and JSON stdout.
 
@@ -85,9 +85,9 @@ Or with the installed CLI entrypoint (`pip install ./adapters/mcp`):
 
 ## 4. Exposed MCP Tools (`29` Direct 1:1 Tools)
 
-Supports MCP JSON-RPC 2.0 over `stdio` (`2024-11-05` and `2025-03-26`, `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`). Every Reify v0.3.0 CLI subcommand (`reify --list-commands`, `29` total) maps 1:1 to a typed MCP tool:
+Supports MCP JSON-RPC 2.0 over `stdio` (`2024-11-05` and `2025-03-26`, `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`). Every Reify v0.3.2 CLI subcommand (`reify --list-commands`, `29` total) maps 1:1 to a typed MCP tool:
 
-| MCP Tool | CLI Subcommand | Purpose & Key v0.3.0 Flags |
+| MCP Tool | CLI Subcommand | Purpose & Key v0.3.2 Flags |
 |---|---|---|
 | `reify_abi` | `reify abi` | Emit ABI v3/v2/v1 and Scene ABI struct layout JSON. |
 | `reify_build` | `reify build` | Configure and build a Reify game plugin (`--project`, `--sdk`, `--config`, `--jobs`). |

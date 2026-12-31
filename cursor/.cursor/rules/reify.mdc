@@ -1,5 +1,5 @@
 ---
-description: Rules and workflow for building, debugging, and verifying deterministic 3D C++23 games with the Reify v0.3.0 engine (`reify` CLI 29 subcommands, 29 MCP tools, frozen ABI v3, `cut_desc_v1.h`, `rig_pose_v1.h`, 18 modules, procedural kernels, native macOS Metal + Linux Vulkan diagnostics, and release gates).
+description: Rules and workflow for building, debugging, and verifying deterministic 3D C++23 games with the Reify v0.3.2 engine (`reify` CLI 29 subcommands, 29 MCP tools, frozen ABI v3, `cut_desc_v1.h`, `rig_pose_v1.h`, 18 modules, procedural kernels, native macOS Metal + Linux Vulkan diagnostics, and release gates).
 globs:
   - "**/game_v3.cpp"
   - "**/scene_manifest.json"
@@ -10,9 +10,9 @@ globs:
 alwaysApply: false
 ---
 
-# Reify v0.3.0 — Cursor Rules
+# Reify v0.3.2 — Cursor Rules
 
-Follow these rules strictly when creating or editing Reify v0.3.0 games (`https://github.com/reify-engine/reify`, `Apache-2.0 OR MIT`).
+Follow these rules strictly when creating or editing Reify v0.3.2 games (`https://github.com/reify-engine/reify`, `Apache-2.0 OR MIT`).
 
 ## 1. Install & Manual Reference
 - Check `command -v reify`. If missing:
@@ -44,7 +44,7 @@ python3 ./my_game/verify.py
 3. **0-Based `pre_step_tick` in `ae_clock_event_sample`**: Fixed 60 Hz ticks, 48 kHz audio (800 samples/tick). `s.tick` increments during `step_v3` (input tick `T` -> summary tick `T + 1`, `cause_event_id = ((T + 1) << 32) | command_id`). Always pass 0-based `pre_step_tick` (`s.tick - 1` after increment) to `ae_clock_event_sample(&s.clock, pre_step_tick, 0u)`, NOT post-step `s.tick`. Always call `ae_frame_instance_3d_set_cause(&inst, cause)`.
 4. **Universal Zero-Bundled-Font Policy**: Installed SDKs ship **0** `.ttf` files. Built-in ASCII fallback works automatically; pass `--font <path.ttf>`, `scene_manifest.json` (`font.path`), or `$REIFY_FONT_PATH` for non-ASCII UTF-8 scripts.
 5. **Coordinates & Colour Orders**: Right-handed, `+Y` up, `-Z` forward, `xyzw` quaternions. Draw in metres; `extract_entities` in integer micrometres (`ae_meters_to_um_i64`). Column-major 4x4 matrices (translation at `12, 13, 14`). Draw calls take **`0xAABBGGRR`**; `AeHudSlotV2` takes **`0xRRGGBBAA`** (`ae_hud_rgba_to_argb()`).
-6. **Canonical v0.3.0 `AeActionMap`**: `A`/`Left`=`1 (-1,0)`, `D`/`Right`=`2 (1,0)`, `W`/`Up`=`1 (0,1)`, `S`/`Down`=`2 (0,-1)`, `Space`/`PadSouth`=`7`, `Enter`/`PadStart`=`8`, `Escape`/`PadEast`=`9`, `E`=`4`, `Q`=`6`, `Shift`/`RShift`=`14`, `Tab`=`15`, `R`=`16`, `1`/`2`/`3`=`1`/`2`/`3`, mouse=`10`/`11`/`12`, move=`13`, wheel=`17`, gamepad axes=`18..21`, text=`5`, `--relative-mouse` for mouse capture.
+6. **Canonical v0.3.2 `AeActionMap`**: `A`/`Left`=`1 (-1,0)`, `D`/`Right`=`2 (1,0)`, `W`/`Up`=`1 (0,1)`, `S`/`Down`=`2 (0,-1)`, `Space`/`PadSouth`=`7`, `Enter`/`PadStart`=`8`, `Escape`/`PadEast`=`9`, `E`=`4`, `Q`=`6`, `Shift`/`RShift`=`14`, `Tab`=`15`, `R`=`16`, `1`/`2`/`3`=`1`/`2`/`3`, mouse=`10`/`11`/`12`, move=`13`, wheel=`17`, gamepad axes=`18..21`, text=`5`, `--relative-mouse` for mouse capture.
 7. **Exit Codes & JSON Diagnostics (29 Subcommands)**: `0` = ran/accepted (writes SHA-256 tamper-evident `receipt.sha256` on `gate`); `1` = compile/game/manifest/gate failed; `2` = bad flag/file/ABI/env. Diagnostic commands exit `0` when finding bugs — parse JSON:
    - `reify inspect --pixel 640,360`, `reify why-invisible`, `reify vision-sheet` (Linux Vulkan 6-ch + **macOS Metal 4-ch**)
    - `reify why-silent`, `reify why-ignored`, `reify scan --tape ./run.aei3` (macOS emits `CPU_ONLY_NO_GPU`), `reify explore`, `reify diff`, `reify fork-patch`
